@@ -26,7 +26,7 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | `mullvad-webapp/`  | (linked manually into Mullvad WebApps profile) | `user.js` + `userChrome.css` for the dedicated WebApps profile     |
 | `omarchy/`         | `~/.config/omarchy/`                 | Omarchy branding (screensaver art)                                          |
 | `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides of upstream omarchy commands (currently only `omarchy-launch-webapp`, routing web apps to the Mullvad WebApps profile). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
-| `systemd-user/`    | `~/.config/systemd/user/`            | Drop-ins for user systemd services (Ghostty preload, UI CPU priority)       |
+| `systemd-user/`    | `~/.config/systemd/user/`            | Slice drop-ins for UI CPU priority                                          |
 | `uwsm/`            | `~/.config/uwsm/`                    | uwsm session env (default browser, editor, terminal)                        |
 | `omarchy-plugins/` | (copied, not stowed — see [Shell plugins](#shell-plugins)) | Omarchy shell (Quickshell) plugins: a keyboard-layout bar widget that shows GB / US / FR |
 | `bin/`             | (not stowed — invoked directly)      | All the install / setup / runtime scripts                                   |
@@ -45,14 +45,14 @@ The master script invokes them in four phases (see `bin/master-installation.sh`)
 
 1. **Prerequisites** — install GNU Stow.
 2. **Packages and base config stows** — install tools (Mullvad, terminals, CLI tools) and stow their configs.
-3. **Per-feature setup** — keyboard layouts, ghostty preload, lid/sleep drop-ins, preload daemon, CPU priority.
+3. **Per-feature setup** — keyboard layouts, shell plugins, lid/sleep drop-ins, preload daemon, CPU priority.
 4. **Webapps + Mullvad profile chrome**, then **optional cleanup**.
 
 ## Common per-feature scripts
 
 - `setup-keyboard-layouts.sh` — stows the fcitx5 profile (UK-intl / US / FR) and restarts fcitx5; CTRL+SPACE cycles layouts.
 - `install-hypr-extras.sh` — clones the split-monitor-workspaces Lua plugin and installs hypridle (see [Hyprland](#hyprland)).
-- `setup-ghostty-preload.sh` — keeps Ghostty alive after the last window closes (user systemd service override).
+- `install-ghostty.sh` — Ghostty as the xdg default terminal; removes the 3.x local desktop entry whose `+new-window` broke every app-id launch (TUIs, floating terminals) on Omarchy 4, which ships its own preload service.
 - `setup-systemd-lid-sleep.sh` — installs `/etc/systemd/{logind,sleep}.conf.d/` drop-ins for suspend-then-hibernate.
 - `setup-limine-quiet-boot.sh` — optional: edits `/boot/limine.conf` for a quieter boot screen (run manually).
 - `setup-mullvad-profiles.sh` / `setup-mullvad-policies.sh` — install Mullvad Browser configuration (see [Mullvad Browser profiles](#mullvad-browser-profiles)).

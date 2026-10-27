@@ -84,7 +84,7 @@ echo "  -> Keyboard layouts (UK / US / FR via fcitx5)"
 echo "  -> Omarchy shell plugins (bar keyboard-layout widget showing GB/US/FR)"
 "$SCRIPT_DIR/setup-omarchy-plugins.sh"
 
-echo "  -> Ghostty preload (systemd user service override)"
+echo "  -> User systemd drop-ins (UI CPU priority)"
 stow_pkg systemd-user
 if command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload
