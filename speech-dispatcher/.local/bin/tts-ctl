@@ -20,17 +20,15 @@ ICON_OFF=$'\U000F050B'  # nf-md-text_to_speech_off
 
 case "${1:-status}" in
   json)
+    # Bar JSON for the Omarchy command module. Polled every few seconds by
+    # every bar (one per monitor), so no jq: plain printf, nothing to escape.
     v=$(voice)
-    tip="Read aloud: SUPER+ALT+R (stop: +SHIFT)
-Voice: $v
-Left: on/off · Middle: force voice · Right: pick voice"
-    # The Omarchy bar command module only highlights class "active".
     if [ -e "$STATE/off" ]; then
-      jq -cn --arg t "$ICON_OFF" '{text:$t, class:"", tooltip:"Read aloud: off\nLeft click to enable"}'
+      printf '{"text":"%s","class":"","tooltip":"Read aloud: off\nLeft click to enable"}\n' "$ICON_OFF"
     elif [ -e "$STATE/force" ]; then
-      jq -cn --arg t "$ICON_ON $v" --arg tt "$tip (forced)" '{text:$t, class:"active", tooltip:$tt}'
+      printf '{"text":"%s %s","class":"active","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\nVoice: %s (forced)\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v" "$v"
     else
-      jq -cn --arg t "$ICON_ON" --arg tt "$tip (auto fr/en)" '{text:$t, class:"", tooltip:$tt}'
+      printf '{"text":"%s","class":"","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\nVoice: %s (auto fr/en)\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v"
     fi
     ;;
   status)

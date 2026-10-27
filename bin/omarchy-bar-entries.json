@@ -3,44 +3,58 @@
   "center": {
     "index": 0,
     "entries": [
-      { "id": "omarchy.active-window" }
+      {
+        "id": "omarchy.active-window"
+      }
     ]
   },
   "right": {
     "after": "omarchy.tray",
     "entries": [
       {
-        "id": "tts", "type": "command",
-        "exec": "tts-ctl json", "interval": 30,
+        "id": "tts",
+        "type": "command",
+        "exec": "tts-ctl json",
+        "interval": 3,
         "onClick": "tts-ctl toggle",
         "onMiddleClick": "tts-ctl force",
         "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
       },
       {
-        "id": "cast", "type": "command",
-        "text": "󰄘", "tooltip": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays).",
+        "id": "cast",
+        "type": "command",
+        "text": "󰄘",
+        "tooltip": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays).",
         "onClick": "uwsm-app -- gnome-network-displays"
       },
       {
-        "id": "vortix", "type": "command",
-        "exec": "vortix-status.py", "interval": 5,
+        "id": "vortix",
+        "type": "command",
+        "exec": "vortix-status.py",
+        "interval": 10,
         "onClick": "omarchy-launch-tui --app-id=TUI.float sudo vortix"
       },
       {
-        "id": "memory-swap", "type": "command",
-        "exec": "memory-swap-icon.py", "interval": 5,
+        "id": "memory-swap",
+        "type": "command",
+        "exec": "memory-swap-icon.py",
+        "interval": 10,
         "onClick": "omarchy-launch-or-focus-tui btop",
         "onRightClick": "omarchy-launch-terminal"
       },
       {
-        "id": "cpu", "type": "command",
-        "text": "󰍛", "tooltip": "CPU\n\nLeft: btop · Right: terminal",
+        "id": "cpu",
+        "type": "command",
+        "text": "󰍛",
+        "tooltip": "CPU\n\nLeft: btop · Right: terminal",
         "onClick": "omarchy-launch-or-focus-tui btop",
         "onRightClick": "omarchy-launch-terminal"
       },
       {
-        "id": "disk", "type": "command",
-        "exec": "disk-usage-icon.py", "interval": 30,
+        "id": "disk",
+        "type": "command",
+        "exec": "disk-usage-icon.py",
+        "interval": 60,
         "onClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'cd / && if command -v dust >/dev/null; then dust -r; else df -h; fi; read -n 1 -s'",
         "onRightClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'exec \"$HOME/dotfiles/bin/csud\"'"
       }
