@@ -1,3 +1,0 @@
-#!/bin/bash
-exec setsid uwsm-app -- ghostty --gtk-single-instance=false --class=TUI.float \
-  -e "$1" "${@:2}"

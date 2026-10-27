@@ -20,4 +20,4 @@
 **/claude_notes/**
 
 # Monitor live files
-**/monitors.conf
+**/monitors.conf__pycache__/

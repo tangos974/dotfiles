@@ -1,5 +1,0 @@
-#!/bin/bash
-
-# Called by omarchy with the snake-cased name of the theme that was just set.
-# Regenerate the swaylock palette so the lock screen follows the theme.
-"$HOME/.local/share/omarchy-overrides/bin/omarchy-swaylock-theme"
