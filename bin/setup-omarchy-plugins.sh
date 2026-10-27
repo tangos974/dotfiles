@@ -39,6 +39,7 @@ tang.keyboard-layout center
 tang.workspaces left
 tang.bluetooth right
 tang.monitor right
+tang.network right
 "
 list="$(omarchy plugin list 2>/dev/null || true)"
 echo "$SECTIONS" | while read -r id section; do
@@ -60,9 +61,10 @@ layout = shell.setdefault("bar", {}).setdefault("layout", {})
 changed = False
 def key(e): return (e.get("id"), e.get("name"))
 # Retired entries: the separate "display" button (folded into the tang.monitor
-# panel as "Arrange displays") and the built-in "tts" command module (now a
-# tang.command instance so the icon refreshes on click).
-retired = {"display", "tts"}
+# panel as "Arrange displays"), the "vortix" button (folded into tang.network)
+# and the built-in "tts" command module (now a tang.command instance so the
+# icon refreshes on click).
+retired = {"display", "vortix", "tts"}
 for rows in layout.values():
     if any(e.get("id") in retired for e in rows):
         rows[:] = [e for e in rows if e.get("id") not in retired]

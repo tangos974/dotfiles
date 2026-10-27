@@ -28,13 +28,6 @@
         "onClick": "uwsm-app -- gnome-network-displays"
       },
       {
-        "id": "vortix",
-        "type": "command",
-        "exec": "vortix-status.py",
-        "interval": 10,
-        "onClick": "omarchy-launch-tui --app-id=TUI.float sudo vortix"
-      },
-      {
         "id": "memory-swap",
         "type": "command",
         "exec": "memory-swap-icon.py",
