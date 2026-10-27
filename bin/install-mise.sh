@@ -3,8 +3,7 @@
 #
 # The tool pins live in the mise/ package (~/.config/mise/config.toml, stowed
 # here) — node@lts, go, python, uv. Shell activation is already in
-# bash/.bashrc. node/npx from here is what the Playwright MCP needs
-# (see install-playwright.sh), so this must run before setup-opencode.sh.
+# bash/.bashrc.
 #
 # Idempotent: skips the install if mise is present; `mise install` is a no-op
 # for tools already at the pinned version.

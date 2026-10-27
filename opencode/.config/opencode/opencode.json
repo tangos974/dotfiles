@@ -7,7 +7,7 @@
       "mode": "all"
     },
     "browser": {
-      "description": "Browses web pages with a stealthy, headful Camoufox (anti-bot resistant) via the stealth MCP. Use for JS-heavy sites (Reddit, SPAs) that webfetch can't render, sites that block datacenter/headless browsers, or when the user asks to browse a URL.",
+      "description": "Browses web pages with a stealthy, headful Camoufox (anti-bot resistant) via the stealth MCP. Use for JS-heavy sites (Reddit, SPAs) that webfetch can't render, sites that block datacenter/headless browsers, or when the user asks to browse a URL. On challenges, logins, or forms it can hand the live browser to the user over VNC (human takeover) and resume afterwards in the same session.",
       "prompt": "{file:./prompts/browser.txt}",
       "tools": {
         "stealth*": true

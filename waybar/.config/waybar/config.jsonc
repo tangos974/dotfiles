@@ -14,6 +14,7 @@
     "custom/tts",
     "custom/always-on",
     "custom/display",
+    "custom/cast",
     "custom/vortix",
     "memory",
     "custom/memory-swap",
@@ -140,6 +141,11 @@
     "format": "",
     "on-click": "uwsm-app -- sh -c 'nwg-displays; \"$HOME/.local/bin/adapt-workspaces.sh\"; omarchy restart waybar'",
     "tooltip-format": "Arrange displays\n\nDrag/rotate physical screens (nwg-displays).\nWorkspaces re-map left→right (1-3 / 4-6 / 7-10) after you close it."
+  },
+  "custom/cast": {
+    "format": "󰄘",
+    "on-click": "uwsm-app -- gnome-network-displays",
+    "tooltip-format": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays)."
   },
   "network": {
     "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],

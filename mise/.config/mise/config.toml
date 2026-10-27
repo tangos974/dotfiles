@@ -1,7 +1,10 @@
 [tools]
 ansible-core = "latest"
+gcloud = "575.0.0"
 go = "latest"
+helm = "3.21.2"
 node = "lts"
 python = "latest"
 terraform = "latest"
 uv = "latest"
+yq = "4.53.3"

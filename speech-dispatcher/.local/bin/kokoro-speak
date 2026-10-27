@@ -6,6 +6,11 @@
 #
 # $1 = FastKoko voice id (default af_heart)
 # $2 = rate as speed*100 (default 100; speechd passes 25..175, see kokoro.conf)
+#
+# Always exits 0 once the request was attempted: sd_generic (speechd 0.12)
+# takes a non-zero synth command as "module broken", kills itself, and speechd
+# falls back to the dummy voice until the daemon restarts. Failures raise a
+# desktop notification instead.
 set -o pipefail
 
 # speechd spawns modules with a minimal environment; prefer system binaries
@@ -17,11 +22,40 @@ voice="${1:-af_heart}"
 rate="${2:-100}"
 speed=$(awk -v r="$rate" 'BEGIN { s = r/100; if (s < 0.25) s = 0.25; if (s > 4) s = 4; printf "%.2f", s }')
 
+# Repeated failures update one notification instead of piling up; mako only
+# honours -r for an id it issued, so keep the last one. Nothing may reach
+# stdout (sd_generic hangs).
+notify() {
+  local f="${XDG_RUNTIME_DIR:-/tmp}/kokoro-speak.notify-id" id
+  id=$(cat "$f" 2>/dev/null)
+  notify-send -p -r "${id:-0}" "Read aloud" "$1" >"$f" 2>/dev/null
+}
+
 # jq -Rs turns raw stdin into a JSON string, so quotes/newlines in the text
-# can't break the request body. Nothing may reach stdout (sd_generic hangs).
-jq -Rs --arg voice "$voice" --argjson speed "$speed" \
-    '{model: "kokoro", input: ., voice: $voice, speed: $speed, response_format: "mp3"}' |
-  curl -sf --connect-timeout 3 --max-time 300 \
+# can't break the request body. Line breaks become sentence breaks (kept as-is
+# after punctuation): FastKoko answers 200 with an EMPTY body for any single
+# sentence longer than ~200 chars, which is what terminal output, lists and
+# code look like without this.
+jq -Rs --arg voice "$voice" --argjson speed "$speed" '
+    gsub("(?<p>[.!?;:,])[ \\t\\r]*\n+[ \\t\\r]*"; "\(.p) ")
+    | gsub("[ \\t\\r]*\n+[ \\t\\r]*"; ". ")
+    | {model: "kokoro", input: ., voice: $voice, speed: $speed, response_format: "mp3"}' |
+  curl -sSf --connect-timeout 3 --max-time 300 \
     -X POST "$url/v1/audio/speech" \
     -H 'Content-Type: application/json' --data-binary @- |
   mpv --no-config --really-quiet --no-video --keep-open=no - >/dev/null
+status=("${PIPESTATUS[@]}")
+
+case "${status[1]}" in
+  # curl ok (23: mpv closed the pipe early). If mpv failed anyway, the server
+  # sent no playable audio for this chunk: skip it and move on.
+  0 | 23) ;;
+  22) notify "FastKoko rejected this chunk (HTTP error), skipping it" ;;
+  *)
+    notify "FastKoko unreachable at $url (curl exit ${status[1]})"
+    # Drop the rest of the message: every remaining chunk would fail the same
+    # way, 3 s connect timeout each. Under speechd this kills us too - fine.
+    spd-say -C >/dev/null 2>&1
+    ;;
+esac
+exit 0

@@ -58,9 +58,15 @@ echo "  -> Mullvad Browser (default browser; stows hypr / uwsm / omarchy-bin)"
 echo "  -> Waybar config"
 stow_pkg waybar
 
+echo "  -> Waybar module dependencies (nwg-displays, gnome-network-displays, ...)"
+"$SCRIPT_DIR/install-waybar-deps.sh"
+
 echo "  -> Terminals (Kitty, Ghostty)"
 "$SCRIPT_DIR/install-kitty.sh"
 "$SCRIPT_DIR/install-ghostty.sh"
+
+echo "  -> Swaylock lock screen (blurred-screenshot lock; stows swaylock)"
+"$SCRIPT_DIR/install-swaylock.sh"
 
 echo "  -> CLI tools (tree, kubectl/kubectx/k9s, jolt, vortix)"
 "$SCRIPT_DIR/install-tree.sh"
@@ -74,6 +80,9 @@ echo "  -> CLI tools (tree, kubectl/kubectx/k9s, jolt, vortix)"
 
 echo "==> [2/4] Per-feature setup"
 
+echo "  -> Text-to-speech (speech-dispatcher -> FastKoko; Waybar custom/tts)"
+"$SCRIPT_DIR/install-speech-dispatcher.sh"
+
 echo "  -> Keyboard layout selector (UK / US / FR + gum TUI)"
 "$SCRIPT_DIR/setup-keyboard-layouts.sh"
 
@@ -85,7 +94,7 @@ if command -v systemctl >/dev/null 2>&1; then
   # We don't want to restart the terminal if itś the one running the script
 fi
 
-echo "  -> OpenCode config + stealth-fetch skill (config only; binary installed separately)"
+echo "  -> OpenCode config (config only; binary installed separately)"
 "$SCRIPT_DIR/setup-opencode.sh"
 
 echo "  -> systemd-logind lid + sleep drop-ins (suspend-then-hibernate)"

@@ -91,8 +91,17 @@ fi
 if command -v fzf >/dev/null 2>&1; then
   __omarchy_fzf_completion_loader() {
     [[ -f /usr/share/fzf/completion.bash ]] || return 1
+    # Hand the default completer back to bash-completion first: fzf only
+    # installs its own -D handler (which chains to bash-completion's lazy
+    # loader) when it finds _comp_complete_load there. With this wrapper in
+    # that slot fzf skipped it, and the old `complete -r -D` then left no
+    # default at all, so mise/etc. completions never lazy-loaded.
+    if declare -F _comp_complete_load >/dev/null 2>&1; then
+      complete -D -F _comp_complete_load
+    else
+      complete -r -D 2>/dev/null
+    fi
     source /usr/share/fzf/completion.bash >/dev/null 2>&1 || return 1
-    complete -r -D 2>/dev/null
     unset -f __omarchy_fzf_completion_loader
     return 124
   }
