@@ -1001,8 +1001,30 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.icon
-    active: root.vpnActive
     tooltipText: root.vpnActive ? root.vpnStatus : ""
+
+    // Small lock badge in the icon's corner while a VPN tunnel is up
+    // (the accent colour reads as "urgent" red, which it isn't).
+    Rectangle {
+      visible: root.vpnActive
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      anchors.rightMargin: 1
+      anchors.bottomMargin: 2
+      width: vpnBadge.implicitWidth + 3
+      height: vpnBadge.implicitHeight + 1
+      radius: 3
+      color: root.bar ? root.bar.background : "transparent"
+
+      Text {
+        id: vpnBadge
+        anchors.centerIn: parent
+        text: "\uf023"
+        color: root.bar ? root.bar.foreground : "white"
+        font.family: root.bar ? root.bar.fontFamily : Style.font.family
+        font.pixelSize: 8
+      }
+    }
 
     onPressed: function(b) {
       if (root.opened) root.close()
@@ -1588,7 +1610,6 @@ Panel {
         horizontalPadding: Style.spacing.sm
         verticalPadding: Style.spacing.controlPaddingY
         bordered: true
-        active: root.vpnActive
         onClicked: root.openVortix()
       }
     }
