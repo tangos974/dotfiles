@@ -19,7 +19,7 @@ export EDITOR=nvim
 export BROWSER=web-browser-router.sh
 
 # Custom omarchy overrides — stowed from ~/dotfiles/omarchy-bin/. Prepended so
-# Hypr-launched processes (omarchy-menu TUIs, keybinds, waybar on-clicks)
+# Hypr-launched processes (omarchy-menu TUIs, keybinds, shell widgets)
 # resolve omarchy-launch-tui etc. to the override before the stock command,
 # which uses xdg-terminal-exec --app-id and fails with a D-Bus activation
 # error. Bashrc has the same prepend for interactive shells.

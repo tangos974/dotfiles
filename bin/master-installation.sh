@@ -55,18 +55,13 @@ echo "  -> Bash dotfiles (~/.bashrc)"
 echo "  -> Mullvad Browser (default browser; stows hypr / uwsm / omarchy-bin)"
 "$SCRIPT_DIR/install-mullvad-browser.sh"
 
-echo "  -> Waybar config"
-stow_pkg waybar
-
-echo "  -> Waybar module dependencies (nwg-displays, gnome-network-displays, ...)"
-"$SCRIPT_DIR/install-waybar-deps.sh"
+echo "  -> Hyprland extras (split-monitor-workspaces Lua plugin, hypridle)"
+"$SCRIPT_DIR/install-hypr-extras.sh"
 
 echo "  -> Terminals (Kitty, Ghostty)"
 "$SCRIPT_DIR/install-kitty.sh"
 "$SCRIPT_DIR/install-ghostty.sh"
-
-echo "  -> Swaylock lock screen (blurred-screenshot lock; stows swaylock)"
-"$SCRIPT_DIR/install-swaylock.sh"
+command -v omarchy-default-terminal >/dev/null 2>&1 && omarchy-default-terminal ghostty >/dev/null 2>&1 || true
 
 echo "  -> CLI tools (tree, kubectl/kubectx/k9s, jolt, vortix)"
 "$SCRIPT_DIR/install-tree.sh"
@@ -80,10 +75,10 @@ echo "  -> CLI tools (tree, kubectl/kubectx/k9s, jolt, vortix)"
 
 echo "==> [2/4] Per-feature setup"
 
-echo "  -> Text-to-speech (speech-dispatcher -> FastKoko; Waybar custom/tts)"
+echo "  -> Text-to-speech (speech-dispatcher -> FastKoko)"
 "$SCRIPT_DIR/install-speech-dispatcher.sh"
 
-echo "  -> Keyboard layout selector (UK / US / FR + gum TUI)"
+echo "  -> Keyboard layouts (UK / US / FR via fcitx5)"
 "$SCRIPT_DIR/setup-keyboard-layouts.sh"
 
 echo "  -> Ghostty preload (systemd user service override)"
@@ -108,13 +103,6 @@ echo "  -> sched_ext interactive scheduler (scx_bpfland, anti-stutter)"
 
 echo "  -> CPU reservation (cpuset: dedicate 1 thread to the compositor)"
 "$SCRIPT_DIR/setup-cpu-reservation.sh"
-
-echo "  -> Hyprland exec-once helpers (-> ~/.local/bin/)"
-mkdir -p "$HOME/.local/bin"
-for f in adapt-workspaces.sh watch-monitor-events.sh; do
-  ln -sf "$SCRIPT_DIR/$f" "$HOME/.local/bin/$f"
-  chmod +x "$SCRIPT_DIR/$f" 2>/dev/null || true
-done
 
 # ---------------------------------------------------------------------------
 # 3) Webapps + Mullvad profiles

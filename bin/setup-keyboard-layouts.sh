@@ -1,6 +1,5 @@
 #!/bin/sh
-# Set up the keyboard layout selector (Waybar indicator + gum TUI manager)
-# routed through fcitx5.
+# Keyboard layouts (gb-intl / us / fr) routed through fcitx5.
 #
 # Why fcitx5: its virtual keyboard claims main:true in Hyprland and
 # re-broadcasts its keymap on every focus change, clobbering any
@@ -8,11 +7,12 @@
 # that fight, and fcitx5 stays responsible for ~/.XCompose (compose key
 # emoji shortcuts and the user/email bindings).
 #
-# Files (all stowed by master-installation.sh; this script just reloads):
-#   fcitx5/.config/fcitx5/profile                            (group: gb-intl, us, fr)
-#   waybar/.config/waybar/scripts/keyboard-layout-status.sh  (oneshot indicator)
-#   waybar/.config/waybar/scripts/keyboard-layout-menu.sh    (gum-based switch / add / remove)
-#   waybar/.config/waybar/config.jsonc                       ("custom/keyboard-layout" module)
+# Files (stowed here):
+#   fcitx5/.config/fcitx5/profile          (group: gb-intl, us, fr)
+#   hypr/.config/hypr/input.lua            (kb_layout for Hyprland's side)
+#   hypr/.local/bin/keyboard-layout-cycle.sh (CTRL+SPACE: next layout,
+#                                           mirrored into fcitx5; bar widget
+#                                           is Omarchy's built-in one)
 
 set -e
 
@@ -29,25 +29,10 @@ git -C "$DOTFILES_DIR" config filter.fcitx5-profile.clean \
 
 stow_pkg fcitx5
 stow_pkg hypr
-stow_pkg waybar
-
-WAYBAR_SCRIPTS="${DOTFILES_DIR}/waybar/.config/waybar/scripts"
-chmod +x \
-  "${WAYBAR_SCRIPTS}/keyboard-layout-status.sh" \
-  "${WAYBAR_SCRIPTS}/keyboard-layout-menu.sh" 2>/dev/null || true
-
-# python3-dbus is needed by the menu (parse fcitx5 group info via dbus).
-if ! python3 -c "import dbus" 2>/dev/null; then
-  if command -v pacman >/dev/null 2>&1; then
-    sudo pacman -S --needed --noconfirm python-dbus
-  fi
-fi
 
 # Restart fcitx5 so it re-reads the stowed profile.
 command -v omarchy-restart-app >/dev/null 2>&1 \
   && omarchy-restart-app fcitx5 --disable notificationitem >/dev/null 2>&1 \
   || { pkill -x fcitx5 2>/dev/null || true; sleep 0.5; setsid -f fcitx5 --disable notificationitem >/dev/null 2>&1 < /dev/null; }
 
-command -v omarchy-restart-waybar >/dev/null 2>&1 && omarchy-restart-waybar 2>/dev/null || true
-
-echo "Done: keyboard layout selector via fcitx5 (GB / US / FR) — click the Waybar indicator to switch / add / remove."
+echo "Done: keyboard layouts via fcitx5 (GB / US / FR). CTRL+SPACE cycles; the bar's keyboard widget shows the active one."

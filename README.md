@@ -21,16 +21,15 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | `bash/`            | `~/.bashrc`                          | Omarchy-aware bash rc                                                       |
 | `fastfetch/`       | `~/.config/fastfetch/`               | fastfetch config                                                            |
 | `ghostty/`         | `~/.config/ghostty/`                 | Ghostty terminal config                                                     |
-| `hypr/`            | `~/.config/hypr/`                    | Hyprland config (hyprland.conf, bindings, input, monitors, hypridle, ...)   |
+| `hypr/`            | `~/.config/hypr/`, `~/.local/bin/`   | Hyprland Lua config (see [Hyprland](#hyprland)) plus the small scripts its keybinds call |
 | `mullvad-default/` | (linked manually into Mullvad profiles) | `user.js` + `userChrome.css` for non-WebApps profiles                    |
 | `mullvad-webapp/`  | (linked manually into Mullvad WebApps profile) | `user.js` + `userChrome.css` for the dedicated WebApps profile     |
-| `omarchy/`         | `~/.config/omarchy/`                 | Omarchy menu extensions, theme overrides, and branding (screensaver art)    |
-| `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Custom omarchy commands (overrides + additions). Prepended to `$PATH` in `bash/.bashrc` so they shadow upstream. Kept out of `~/.local/share/omarchy/` to avoid breaking `omarchy-update`. |
-| `swaylock/`        | `~/.config/swaylock/`                | swaylock styling (see [Lock screen & screensaver](#lock-screen--screensaver)) |
+| `omarchy/`         | `~/.config/omarchy/`                 | Omarchy branding (screensaver art)                                          |
+| `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides of upstream omarchy commands (currently only `omarchy-launch-webapp`, routing web apps to the Mullvad WebApps profile). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
 | `systemd-user/`    | `~/.config/systemd/user/`            | Drop-ins for user systemd services (Ghostty preload, UI CPU priority)       |
 | `uwsm/`            | `~/.config/uwsm/`                    | uwsm session env (default browser, editor, terminal)                        |
-| `waybar/`          | `~/.config/waybar/`                  | Waybar config, style, and custom-module scripts                             |
-| `bin/`             | (not stowed — invoked directly)      | All the install / setup / runtime scripts                                   || `opencode/`        | `~/.config/opencode/`                | OpenCode agent config (see [OpenCode](#opencode)): default model + homelab llama-swap provider, custom agents, SearXNG MCP server, and agent prompts. Runtime state (`opencode.db`, `node_modules/`, …) is gitignored. |
+| `bin/`             | (not stowed — invoked directly)      | All the install / setup / runtime scripts                                   |
+| `opencode/`        | `~/.config/opencode/`                | OpenCode agent config (see [OpenCode](#opencode)): default model + homelab llama-swap provider, custom agents, SearXNG MCP server, and agent prompts. Runtime state (`opencode.db`, `node_modules/`, …) is gitignored. |
 | `mise/`            | `~/.config/mise/`                    | [mise](https://mise.jdx.dev) tool pins: `node` on the LTS line; `go`/`python`/`uv`/`terraform`/`ansible-core` tracking `latest`. Shell activation lives in `bash/.bashrc`; `install-mise.sh` installs mise + the tools. |
 
 ## `bin/` script naming
@@ -45,46 +44,35 @@ The master script invokes them in four phases (see `bin/master-installation.sh`)
 
 1. **Prerequisites** — install GNU Stow.
 2. **Packages and base config stows** — install tools (Mullvad, terminals, CLI tools) and stow their configs.
-3. **Per-feature setup** — keyboard layouts, ghostty preload, lid/sleep drop-ins, preload daemon, Hyprland exec-once helpers.
+3. **Per-feature setup** — keyboard layouts, ghostty preload, lid/sleep drop-ins, preload daemon, CPU priority.
 4. **Webapps + Mullvad profile chrome**, then **optional cleanup**.
 
 ## Common per-feature scripts
 
-- `setup-keyboard-layouts.sh` — wires the Waybar UK/US/FR indicator + gum TUI manager.
+- `setup-keyboard-layouts.sh` — stows the fcitx5 profile (UK-intl / US / FR) and restarts fcitx5; CTRL+SPACE cycles layouts.
+- `install-hypr-extras.sh` — clones the split-monitor-workspaces Lua plugin and installs hypridle (see [Hyprland](#hyprland)).
 - `setup-ghostty-preload.sh` — keeps Ghostty alive after the last window closes (user systemd service override).
 - `setup-systemd-lid-sleep.sh` — installs `/etc/systemd/{logind,sleep}.conf.d/` drop-ins for suspend-then-hibernate.
 - `setup-limine-quiet-boot.sh` — optional: edits `/boot/limine.conf` for a quieter boot screen (run manually).
 - `setup-mullvad-profiles.sh` / `setup-mullvad-policies.sh` — install Mullvad Browser configuration (see [Mullvad Browser profiles](#mullvad-browser-profiles)).
-- `install-waybar-deps.sh` — installs + verifies every package the Waybar modules call (nwg-displays, gnome-network-displays, pamixer, ...); fails loudly on a missing binary.
 - `install-speech-dispatcher.sh` — installs speech-dispatcher wired to homelab TTS (see [Text-to-speech (FastKoko)](#text-to-speech-fastkoko)).
-- `install-swaylock.sh` — installs swaylock + grim + imagemagick and stows the lock-screen styling (see [Lock screen & screensaver](#lock-screen--screensaver)).
 
-## Hyprland helpers
+## Hyprland
 
-Two scripts run via `exec-once` from `hypr/.config/hypr/hyprland.conf` and live at `~/.local/bin/` (symlinked into place by `master-installation.sh`):
+Omarchy 4 ("Quattro") configures Hyprland in Lua and ships its own shell (bar, launcher, clipboard, notifications, lock screen, idle timers). The `hypr/` package keeps to the upstream override model: `hyprland.lua` loads Omarchy's defaults, then one small file per concern, each only stating deltas, so package updates keep flowing through:
 
-- `adapt-workspaces.sh` — generates `~/.config/hypr/workspace-layout.generated.conf` and `~/.config/waybar/workspaces.generated.jsonc` based on the current monitor layout, then reloads Hyprland and Waybar. Distributes the 10 workspaces across detected monitors with the remainder weighted to the rightmost monitor.
-- `watch-monitor-events.sh` — listens to the Hyprland event socket (`activelayout`, `monitoradded`, `monitorremoved`) and reruns `adapt-workspaces.sh` whenever monitors change.
+- `input.lua` — gb-intl / us / fr layouts, repeat rate, touchpad speed.
+- `looknfeel.lua` — no gaps, 1 px border, animations off, `allow_session_lock_restore`.
+- `bindings.lua` — rebinds a handful of upstream app keys (Typora, Cursor, GitHub, Deezer, Yahoo mail) and adds the webapp, cast, read-aloud, mute-all-mics and CTRL+SPACE layout-cycle keys. Check `omarchy menu keybindings --print` before adding one.
+- `monitors.lua` — the three known screens matched by EDID description (connector names change with the dock) at scale 1. Only monitor lines belong here: nwg-displays regenerates the file.
+- `envs.lua` — `GDK_SCALE=1` and the override dir ahead of `/usr/share/omarchy/bin` on the PATH Hyprland hands to everything it launches.
+- `windowrules.lua` — opacity overrides (absolute, via `override`, since Hyprland multiplies opacity rules) and floating rules for the display and cast dialogs.
+- `workspaces.lua` — per-monitor workspace numbering through the pure-Lua [split-monitor-workspaces](https://github.com/zjeffer/split-monitor-workspaces) plugin, cloned into `~/.config/hypr/plugins/` by `install-hypr-extras.sh`. Each monitor owns workspaces 1–10; SUPER+n means "n on this monitor".
+- `hypridle.conf` + `autostart.lua` — the shell owns the screensaver (5 min) and lock (10 min) timings in `~/.config/omarchy/shell.json`; hypridle only adds suspend-then-hibernate at 10 min, and skips it while Omarchy's built-in *Stay awake* toggle (`SUPER+CTRL+I`) is on.
 
-## Lock screen & screensaver
-
-Locking is swaylock, not omarchy's hyprlock. Everything that locks the machine (`SUPER+CTRL+L`, the hypridle timeouts, the omarchy menu) calls `omarchy-system-lock`, and the `omarchy-bin` package shadows that command with an override that screenshots each monitor with grim, pixelates it with imagemagick (`-scale 4%` down, `-scale 2500%` back up), and hands the mosaics to `swaylock -i`. swaylock-effects itself is unmaintained and never gained `ext-session-lock-v1`, so it cannot lock Hyprland; upstream swaylock plus this wrapper gives the same screenshot-background effect on a maintained base. The override keeps the rest of the stock behaviour (1Password lock, keyboard-layout reset, screensaver kill, display/keyboard backlight off) and execs the stock hyprlock script while swaylock isn't installed yet. Outputs that can't be screenshotted (e.g. dpms-off) fall back to the config's `color`.
-
-The indicator follows the omarchy theme: the `theme-set` hook (in the `omarchy/` package) runs `omarchy-swaylock-theme`, which maps the five color variables from the theme's generated `hyprlock.conf` onto swaylock keys and writes `~/.config/swaylock/theme.conf` (machine-local, regenerated on every `omarchy theme set`). The stowed `swaylock/` config is the layout plus a static fallback palette, used verbatim when no generated file exists; wrong-password red and caps-lock orange stay static in both cases because they're semantic, not theme flavor.
+Scripts the keybinds call live in `hypr/.local/bin/`: `mic-all.py` mutes every PipeWire capture source (upstream only mutes the default one), `keyboard-layout-cycle.sh` steps the xkb layout and mirrors it into fcitx5, `share-picker-cached` is the screen-share picker from `xdph.conf`.
 
 The screensaver keeps omarchy's mechanism (tte effects in a fullscreen terminal per monitor); only the art changes — `omarchy/.config/omarchy/branding/screensaver.txt` stows a pixel wave over the default omarchy logo.
-
-## Always-on mode
-
-The eye icon in Waybar switches the machine between two power behaviours. A dimmed closed eye is normal omarchy idling; an open, highlighted eye is always-on, where nothing is allowed to interrupt a long-running task. Normal sleep is always the default — the state is deliberately not persisted, so a reboot or re-login lands back in it.
-
-Always-on is a single `systemd-inhibit` block lock, held for as long as `systemd-user/.config/systemd/user/always-on.service` runs. It names three inhibitor types because three independent subsystems can each stop this machine:
-
-- `idle` — hypridle pauses every listener in `hypr/.config/hypr/hypridle.conf` (screensaver at 5 min, lock, display off, suspend-then-hibernate at 10 min). It honours the lock because `general:ignore_systemd_inhibit` defaults to `false`.
-- `sleep` — logind refuses suspend and hibernate, including a manual request from the power menu.
-- `handle-lid-switch` — logind ignores the lid, overriding the `HandleLidSwitch=suspend-then-hibernate` drop-in from `setup-systemd-lid-sleep.sh`. This is a *low level* lock, which logind honours unconditionally; `LidSwitchIgnoreInhibited` defaults to `yes` and would otherwise make the lid discard plain `sleep`/`idle` locks.
-
-The unit has no `[Install]` section, so it cannot be enabled at boot. Stopping it kills the one `sleep infinity` child and releases the lock immediately — there is no saved state to restore, and `systemd-inhibit --list` shows the lock while it is held. The Waybar module is the usual oneshot poll (`always-on-status.sh`, `interval: 10`, `signal: 12`); `always-on-toggle.sh` starts or stops the unit, notifies, and signals the bar to redraw at once.
 
 ## UI CPU priority
 
@@ -128,7 +116,7 @@ System-wide TTS (`spd-say`, browser readers, Orca, anything speaking through spe
 
 The everyday entry point is a keybinding, not the CLI: **SUPER+ALT+R** reads the highlighted text in any app (`speak-selection` takes the primary selection, falls back to the clipboard, and picks the French or English voice by comparing stopword counts); **SUPER+ALT+SHIFT+R** stops. This replaces in-browser read-aloud entirely — Mullvad's resist-fingerprinting disables the Web Speech API, and Chromium's speech-dispatcher backend never shipped in a usable state — which is why the Read Aloud extension was dropped from `mullvad-policies/policies.json`.
 
-The Waybar `custom/tts` module (usual oneshot poll: `tts-ctl status`, `interval: 30`, `signal: 15`) shows a speech icon: dimmed when read-aloud is off, voice name shown in blue when a voice is forced. Left click toggles on/off, middle click toggles forcing the picked voice over language auto-detect, right click opens a walker dmenu voice picker (fed from `spd-say -L`, so it always matches `kokoro.conf`, which lists only the French and American-English voices — the server has more). State is marker files under `~/.local/state/kokoro-tts/`, shared between `tts-ctl` and `speak-selection`; when unforced, the picked voice is used whenever its language matches the detected one, otherwise the language default applies.
+`tts-ctl` is the control surface: `toggle` turns read-aloud on/off, `force` pins the picked voice over language auto-detect, `voice` opens a gum picker fed from `spd-say -L` (so it always matches `kokoro.conf`, which lists only the French and American-English voices — the server has more), `status` prints the current state. State is marker files under `~/.local/state/kokoro-tts/`, shared with `speak-selection`; when unforced, the picked voice is used whenever its language matches the detected one, otherwise the language default applies.
 
 ## Stow conflict handling
 
@@ -136,5 +124,6 @@ The Waybar `custom/tts` module (usual oneshot poll: `tts-ctl status`, `interval:
 
 ## Conventions
 
-- Tracked dotfiles are the source of truth — install scripts do **not** mutate any tracked file. Adding a new keybinding or env var means committing it to `hypr/.config/hypr/bindings.conf` (or wherever) directly.
+- Tracked dotfiles are the source of truth — install scripts do **not** mutate any tracked file. Adding a new keybinding or env var means committing it to `hypr/.config/hypr/bindings.lua` (or wherever) directly.
+- Prefer what Omarchy 4 ships over a custom module: the bar's battery, keyboard-layout, microphone, stay-awake, recording and update widgets replaced the old Waybar scripts, and the built-in lock screen replaced swaylock.
 - The `*.before-stow` and older `*.pre-stow` files alongside live configs are backups created during the original migration; safe to delete once you trust the stowed versions.
