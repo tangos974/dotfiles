@@ -6,6 +6,7 @@ gcloud = "575.0.0"
 go = "latest"
 helm = "3.21.2"
 node = "lts"
+opencode = { version = "latest", allow_builds = ["@opencode/cli"] }
 python = "latest"
 terraform = "latest"
 uv = "latest"

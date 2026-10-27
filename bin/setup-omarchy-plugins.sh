@@ -1,36 +1,80 @@
 #!/bin/sh
-# Install the Omarchy shell plugins kept in omarchy-plugins/ as real copies.
-# They are NOT stowed: the shell refuses symlinks anywhere inside a plugin
-# folder (`omarchy plugin validate`). Re-run after editing a plugin.
+# Omarchy shell (Quickshell) plugins and bar layout.
 #
-# Plugins:
-#   tang.keyboard-layout  clone of omarchy.keyboard-layout whose label is the
-#                         xkb layout code (GB / US / FR) instead of the
-#                         language brief, which reads EN for both gb and us.
+# The plugins live in omarchy/.config/omarchy/plugins/ and arrive through the
+# normal `stow_pkg omarchy`: the shell forbids symlinks INSIDE a plugin folder,
+# but stow folds the whole plugins/ directory into one symlink, so each plugin
+# folder is a real directory and validates fine.
+#
+# This script then (idempotently):
+#   1. validates every plugin,
+#   2. swaps the cloned built-ins for their clones (manifest "clonedFrom"),
+#   3. seeds the bar entries from bin/omarchy-bar-entries.json (tang.command
+#      instances = the old Waybar custom modules, plus the active-window widget),
+#   4. restarts the shell.
 
 set -e
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
-SRC="$(cd -- "${SCRIPT_DIR}/../omarchy-plugins" && pwd)"
-DEST="$HOME/.config/omarchy/plugins"
-mkdir -p "$DEST"
+. "$SCRIPT_DIR/dotfiles-stow.sh"
+stow_pkg omarchy
+stow_pkg hypr
+stow_pkg speech-dispatcher
 
-for dir in "$SRC"/*/; do
-  id="$(basename "$dir")"
-  rm -rf "${DEST:?}/$id"
-  cp -r "$dir" "$DEST/$id"
-  if command -v omarchy >/dev/null 2>&1; then
-    omarchy plugin validate "$DEST/$id"
+PLUGINS="$HOME/.config/omarchy/plugins"
+SHELL_JSON="$HOME/.config/omarchy/shell.json"
+ENTRIES="$SCRIPT_DIR/omarchy-bar-entries.json"
+
+command -v omarchy >/dev/null 2>&1 || { echo "omarchy CLI not found; is this Omarchy 4?" >&2; exit 1; }
+
+for dir in "$PLUGINS"/*/; do
+  [ -f "$dir/manifest.json" ] || continue
+  omarchy plugin validate "$dir"
+done
+
+# plugin id : bar section the original lives in
+SECTIONS="
+tang.keyboard-layout center
+tang.workspaces left
+tang.bluetooth right
+"
+list="$(omarchy plugin list 2>/dev/null || true)"
+echo "$SECTIONS" | while read -r id section; do
+  [ -n "$id" ] || continue
+  source_id="$(sed -n 's/.*"clonedFrom": *"\([^"]*\)".*/\1/p' "$PLUGINS/$id/manifest.json")"
+  if ! printf '%s\n' "$list" | grep -q "^$id .*enabled"; then
+    [ -n "$source_id" ] && omarchy plugin disable "$source_id" >/dev/null 2>&1 || true
+    omarchy plugin enable "$id" --section "$section" >/dev/null 2>&1 || true
   fi
 done
 
-if command -v omarchy >/dev/null 2>&1; then
-  # The clone replaces the built-in widget in the bar; idempotent.
-  if ! omarchy plugin list 2>/dev/null | grep -q "^tang.keyboard-layout .*enabled"; then
-    omarchy plugin disable omarchy.keyboard-layout >/dev/null 2>&1 || true
-    omarchy plugin enable tang.keyboard-layout --section center >/dev/null 2>&1 || true
-  fi
-  command -v omarchy-restart-shell >/dev/null 2>&1 && omarchy-restart-shell >/dev/null 2>&1 || true
-fi
+# Seed bar entries that aren't there yet (matched on id + name).
+python3 - "$SHELL_JSON" "$ENTRIES" <<'PY'
+import json, sys
+shell_path, entries_path = sys.argv[1], sys.argv[2]
+shell = json.load(open(shell_path))
+spec = json.load(open(entries_path))
+layout = shell.setdefault("bar", {}).setdefault("layout", {})
+changed = False
+def key(e): return (e.get("id"), e.get("name"))
+for section, block in spec.items():
+    if section.startswith("_"): continue
+    rows = layout.setdefault(section, [])
+    present = {key(e) for e in rows}
+    new = [e for e in block["entries"] if key(e) not in present]
+    if not new: continue
+    if "after" in block:
+        idx = next((i + 1 for i, e in enumerate(rows) if e.get("id") == block["after"]), len(rows))
+    else:
+        idx = int(block.get("index", len(rows)))
+    rows[idx:idx] = new
+    changed = True
+    print(f"bar: added {[e.get('name') or e['id'] for e in new]} to {section}")
+if changed:
+    json.dump(shell, open(shell_path, "w"), indent=2); open(shell_path, "a").write("\n")
+else:
+    print("bar: entries already present")
+PY
 
-echo "Done: Omarchy shell plugins installed from $SRC."
+command -v omarchy-restart-shell >/dev/null 2>&1 && omarchy-restart-shell >/dev/null 2>&1 || true
+echo "Done: Omarchy shell plugins validated, clones enabled, bar entries seeded."

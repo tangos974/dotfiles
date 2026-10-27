@@ -1,6 +1,7 @@
 #!/bin/bash
 # Control for read-aloud (speech-dispatcher -> FastKoko).
 #   tts-ctl status   one-line state (on/off, voice, auto/forced)
+#   tts-ctl json     same as a bar JSON {text,tooltip,class} (tang.command)
 #   tts-ctl toggle   read-aloud on/off (off also cancels current speech)
 #   tts-ctl force    toggle forcing the picked voice over language auto-detect
 #   tts-ctl voice    pick the preferred voice (gum picker over spd-say -L)
@@ -14,7 +15,23 @@ mkdir -p "$STATE"
 
 voice() { cat "$STATE/voice" 2>/dev/null || echo af_heart; }
 
+ICON_ON=$'\U000F050A'   # nf-md-text_to_speech
+ICON_OFF=$'\U000F050B'  # nf-md-text_to_speech_off
+
 case "${1:-status}" in
+  json)
+    v=$(voice)
+    tip="Read aloud: SUPER+ALT+R (stop: +SHIFT)
+Voice: $v
+Left: on/off · Middle: force voice · Right: pick voice"
+    if [ -e "$STATE/off" ]; then
+      jq -cn --arg t "$ICON_OFF" '{text:$t, class:"off", tooltip:"Read aloud: off\nLeft click to enable"}'
+    elif [ -e "$STATE/force" ]; then
+      jq -cn --arg t "$ICON_ON $v" --arg tt "$tip (forced)" '{text:$t, class:"forced", tooltip:$tt}'
+    else
+      jq -cn --arg t "$ICON_ON" --arg tt "$tip (auto fr/en)" '{text:$t, class:"on", tooltip:$tt}'
+    fi
+    ;;
   status)
     v=$(voice)
     mode="auto fr/en"

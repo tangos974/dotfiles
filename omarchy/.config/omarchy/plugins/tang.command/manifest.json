@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "tang.command",
+  "name": "Command widget",
+  "version": "1.0.0",
+  "author": "tang",
+  "description": "Waybar-style custom module: a glyph fed by a command, with click actions",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Command.qml"
+  },
+  "barWidget": {
+    "displayName": "Command widget",
+    "description": "Waybar-style custom module: a glyph fed by a command, with click actions",
+    "category": "Custom",
+    "allowMultiple": true
+  }
+}

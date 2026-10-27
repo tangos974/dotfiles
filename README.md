@@ -77,9 +77,14 @@ The screensaver keeps omarchy's mechanism (tte effects in a fullscreen terminal 
 
 ## Shell plugins
 
-Everything on the Omarchy 4 bar is a Quickshell plugin, and built-ins can be cloned into `~/.config/omarchy/plugins/` and edited (`omarchy plugin clone <id>`). The shell rejects symlinks inside a plugin folder, so `omarchy-plugins/` is not a stow package: `setup-omarchy-plugins.sh` copies each plugin into place, validates it and restarts the shell. Re-run it after editing.
+Everything on the Omarchy 4 bar is a Quickshell plugin, and built-ins can be cloned and edited (`omarchy plugin clone <id>`). The plugins live in `omarchy/.config/omarchy/plugins/` and are stowed like everything else: the shell forbids symlinks *inside* a plugin folder, but stow folds the whole `plugins/` directory into a single symlink, so each plugin folder stays a real directory. `setup-omarchy-plugins.sh` validates them, swaps each cloned built-in for its clone, seeds the bar entries from `bin/omarchy-bar-entries.json` and restarts the shell; re-run it after adding a plugin or an entry.
 
-- `tang.keyboard-layout` — clone of the keyboard-layout widget. Upstream labels the layout by xkb language brief, which reads **EN** for both `gb` (UK-intl) and `us`; the clone labels by the layout code from `kb_layout` instead (**GB / US / FR**), falling back to upstream's behaviour when a keyboard has a single layout.
+- `tang.keyboard-layout` — clone of the keyboard-layout widget. Upstream labels the layout by xkb language brief, which reads **EN** for both `gb` (UK-intl) and `us`; the clone labels by the layout code from `kb_layout` instead (**GB / US / FR**).
+- `tang.workspaces` — clone of the workspaces widget made monitor-aware for split-monitor-workspaces: each screen's bar lists only its own monitor's workspaces, labelled 1–10 by position, so clicking "3" on the second screen switches that screen.
+- `tang.bluetooth` — clone of the bluetooth widget that stays on the bar while Bluetooth is off. Omarchy's "off" is an rfkill soft block, and on this laptop BlueZ then drops the adapter, which made the upstream widget disappear; the clone shows the off glyph and a click runs `omarchy-bluetooth-power on`.
+- `tang.command` — a Waybar-style custom module: a glyph fed by a command (plain text or Waybar JSON `{text, tooltip, class, percentage}`), optional icon tiers by percentage, left/middle/right click commands, accent/dim colouring by class. `allowMultiple`, so one plugin carries every instance; the instances are the entries in `bin/omarchy-bar-entries.json`: read-aloud (`tts-ctl json`), arrange displays (nwg-displays, the only way to re-order screens since the built-in monitor panel only does brightness and the laptop display), cast (gnome-network-displays), VPN status (`vortix-status.py`), swap gauge (`memory-swap-icon.py`), CPU (btop) and disk gauge (`disk-usage-icon.py`). The status scripts live in `hypr/.local/bin/`.
+
+Built-ins that replaced old Waybar modules outright: menu, clock, update, tray drawer, network, audio, power (battery + profiles), microphone, active window, and the indicators cluster (stay awake, screen recording, do-not-disturb, dictation).
 
 ## UI CPU priority
 

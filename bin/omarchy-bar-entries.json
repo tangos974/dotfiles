@@ -1,0 +1,56 @@
+{
+  "_comment": "Bar entries seeded into ~/.config/omarchy/shell.json by setup-omarchy-plugins.sh (only when an entry with the same id+name is absent). Instances of tang.command mirror the old Waybar custom modules.",
+  "center": {
+    "index": 0,
+    "entries": [
+      { "id": "omarchy.active-window" }
+    ]
+  },
+  "right": {
+    "after": "omarchy.tray",
+    "entries": [
+      {
+        "id": "tang.command", "name": "tts",
+        "exec": "tts-ctl json", "interval": 30,
+        "onClick": "tts-ctl toggle",
+        "onMiddleClick": "tts-ctl force",
+        "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
+      },
+      {
+        "id": "tang.command", "name": "display",
+        "icon": "", "tooltip": "Arrange displays\n\nDrag/rotate physical screens (nwg-displays); it rewrites ~/.config/hypr/monitors.lua.",
+        "onClick": "uwsm-app -- nwg-displays"
+      },
+      {
+        "id": "tang.command", "name": "cast",
+        "icon": "󰄘", "tooltip": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays).",
+        "onClick": "uwsm-app -- gnome-network-displays"
+      },
+      {
+        "id": "tang.command", "name": "vortix",
+        "exec": "vortix-status.py", "interval": 5,
+        "onClick": "omarchy-launch-tui --app-id=TUI.float sudo vortix"
+      },
+      {
+        "id": "tang.command", "name": "memory-swap",
+        "exec": "memory-swap-icon.py", "interval": 5,
+        "icons": ["󰓡▁", "󰓡▂", "󰓡▃", "󰓡▄", "󰓡▅", "󰓡▆", "󰓡▇", "󰓡█"],
+        "onClick": "omarchy-launch-or-focus-tui btop",
+        "onRightClick": "omarchy-launch-terminal"
+      },
+      {
+        "id": "tang.command", "name": "cpu",
+        "icon": "󰍛", "tooltip": "CPU\n\nLeft: btop · Right: terminal",
+        "onClick": "omarchy-launch-or-focus-tui btop",
+        "onRightClick": "omarchy-launch-terminal"
+      },
+      {
+        "id": "tang.command", "name": "disk",
+        "exec": "disk-usage-icon.py", "interval": 30,
+        "icons": ["󰋊▁", "󰋊▂", "󰋊▃", "󰋊▄", "󰋊▅", "󰋊▆", "󰋊▇", "󰋊█"],
+        "onClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'cd / && if command -v dust >/dev/null; then dust -r; else df -h; fi; read -n 1 -s'",
+        "onRightClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'exec \"$HOME/dotfiles/bin/csud\"'"
+      }
+    ]
+  }
+}
