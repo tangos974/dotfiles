@@ -17,11 +17,6 @@
         "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
       },
       {
-        "id": "display", "type": "command",
-        "text": "", "tooltip": "Arrange displays\n\nDrag/rotate physical screens (nwg-displays); it rewrites ~/.config/hypr/monitors.lua.",
-        "onClick": "uwsm-app -- nwg-displays"
-      },
-      {
         "id": "cast", "type": "command",
         "text": "󰄘", "tooltip": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays).",
         "onClick": "uwsm-app -- gnome-network-displays"

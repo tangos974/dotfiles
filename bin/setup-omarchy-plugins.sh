@@ -38,6 +38,7 @@ SECTIONS="
 tang.keyboard-layout center
 tang.workspaces left
 tang.bluetooth right
+tang.monitor right
 "
 list="$(omarchy plugin list 2>/dev/null || true)"
 echo "$SECTIONS" | while read -r id section; do
@@ -58,11 +59,13 @@ spec = json.load(open(entries_path))
 layout = shell.setdefault("bar", {}).setdefault("layout", {})
 changed = False
 def key(e): return e.get("id")
-# Entries from the short-lived tang.command plugin (replaced by the built-in
-# command modules): drop them so the seed below can add the new ones.
+# Retired entries: the short-lived tang.command plugin (replaced by the
+# built-in command modules) and the separate "display" button (folded into
+# the tang.monitor panel as "Arrange displays").
+retired = {"tang.command", "display"}
 for rows in layout.values():
-    if any(e.get("id") == "tang.command" for e in rows):
-        rows[:] = [e for e in rows if e.get("id") != "tang.command"]
+    if any(e.get("id") in retired for e in rows):
+        rows[:] = [e for e in rows if e.get("id") not in retired]
         changed = True
 for section, block in spec.items():
     if section.startswith("_"): continue
