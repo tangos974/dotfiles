@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Bar JSON for VPN status (WireGuard + Vortix OpenVPN run/*.pid) — tang.command instance."""
+"""VPN status as bar JSON: {"text", "tooltip", "class", "name"}.
+
+Covers WireGuard interfaces brought up with wg-quick (the vortix profiles,
+e.g. Homelab) and vortix OpenVPN sessions (run/<profile>.pid). Read by the
+tang.network panel clone.
+"""
 from __future__ import annotations
 
 import json
@@ -8,45 +13,38 @@ import subprocess
 from pathlib import Path
 
 
-def wg_active() -> bool:
+def wg_interfaces() -> list[str]:
+    """Names of live WireGuard interfaces (the wg-quick profile name)."""
     try:
         r = subprocess.run(["wg", "show", "interfaces"], capture_output=True, text=True, timeout=2)
-        return r.returncode == 0 and bool(r.stdout.strip())
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return False
+        return []
+    return r.stdout.split() if r.returncode == 0 else []
 
 
-def vortix_openvpn_active() -> bool:
+def vortix_openvpn_sessions() -> list[str]:
+    """Profile names of running vortix OpenVPN sessions."""
     run_dir = Path.home() / ".config" / "vortix" / "run"
     if not run_dir.is_dir():
-        return False
+        return []
+    names = []
     for pidf in run_dir.glob("*.pid"):
         try:
             pid = int(pidf.read_text().strip())
-        except ValueError:
-            continue
-        try:
             os.kill(pid, 0)
-        except OSError:
+        except (ValueError, OSError):
             continue
-        return True
-    return False
+        names.append(pidf.stem)
+    return names
 
 
 def main() -> None:
-    wg = wg_active()
-    ov = vortix_openvpn_active()
-    if wg and ov:
-        tip = "WireGuard + OpenVPN active"
-    elif wg:
-        tip = "WireGuard active"
-    elif ov:
-        tip = "OpenVPN active"
-    else:
-        tip = "VPN inactive"
+    names = wg_interfaces() + vortix_openvpn_sessions()
+    active = bool(names)
+    name = ", ".join(names)
+    tip = f"VPN: {name}" if active else "VPN inactive"
     # "active" is the only class the Omarchy bar command module highlights.
-    cls = "active" if (wg or ov) else ""
-    print(json.dumps({"text": "", "tooltip": tip + "\nClick: vortix", "class": cls}, ensure_ascii=False))
+    print(json.dumps({"text": "", "tooltip": tip, "class": "active" if active else "", "name": name}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

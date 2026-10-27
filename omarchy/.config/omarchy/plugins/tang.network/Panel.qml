@@ -458,7 +458,8 @@ Panel {
   // bar icon turns accent-coloured while a tunnel is up; the panel gets a
   // VPN row that opens vortix.
   property bool vpnActive: false
-  property string vpnStatus: "VPN inactive"
+  property string vpnName: ""
+  readonly property string vpnStatus: vpnActive ? "VPN: " + vpnName : "VPN inactive"
 
   function refreshVpn() {
     if (!vpnProc.running) vpnProc.running = true
@@ -477,7 +478,7 @@ Panel {
       onStreamFinished: {
         var data = Util.parseModuleJson(text)
         root.vpnActive = String(data["class"] || "") === "active"
-        root.vpnStatus = String(data.tooltip || "").split("\n")[0] || "VPN inactive"
+        root.vpnName = String(data.name || "")
       }
     }
   }
@@ -1603,7 +1604,7 @@ Panel {
 
       Button {
         width: parent.width
-        text: "  " + root.vpnStatus + "  ·  open vortix"
+        text: root.vpnActive ? "  Active · " + root.vpnName : "  Inactive · open vortix"
         fontSize: Style.font.body
         foreground: root.bar.foreground
         fontFamily: root.bar.fontFamily
