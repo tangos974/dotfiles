@@ -17,7 +17,7 @@ require("hypr.autostart")
 -- Extra personal modules (not part of the Omarchy template).
 require("hypr.envs")        -- GDK_SCALE and PATH order for overrides
 require("hypr.windowrules") -- opacity/float overrides on top of default/hypr/apps
-require("hypr.workspaces")  -- split-monitor-workspaces (per-monitor numbering)
+require("hypr.workspace_deal") -- 10 global workspaces dealt across screens
 
 -- Toggle config flags dynamically.
 require("default.hypr.toggles")

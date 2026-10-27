@@ -4,6 +4,9 @@
 -- Omarchy's default SUPER+n focuses workspace n wherever it lives, and each
 -- screen's bar lists the numbers it owns (tang.workspaces). This is the Lua
 -- port of the old adapt-workspaces.sh + watch-monitor-events.sh pair.
+--
+-- Named workspace_deal.lua on purpose: nwg-displays' "Workspaces" dialog
+-- writes ~/.config/hypr/workspaces.lua and would clobber a file of that name.
 
 local TOTAL = 10
 
