@@ -24,6 +24,10 @@ o.bind("SUPER + SHIFT + ALT + C", "Cast screen (Miracast)", { launch = "gnome-ne
 o.bind("SUPER + ALT + R", "Read selection aloud", "speak-selection")
 o.bind("SUPER + ALT + SHIFT + R", "Stop reading aloud", "speak-selection stop")
 
+-- Cycle keyboard layout (gb-intl / us / fr). Omarchy 4.0.6 ships no layout
+-- hotkey yet; this intercepts fcitx5's CTRL+SPACE so both stay in sync.
+o.bind("CTRL + SPACE", "Cycle keyboard layout", "keyboard-layout-cycle.sh")
+
 -- Mute ALL capture devices, not just the default source (Omarchy default).
 hl.unbind("XF86AudioMicMute")
 o.bind("XF86AudioMicMute", "Mute all microphones", "mic-all.py toggle --osd", { locked = true })
