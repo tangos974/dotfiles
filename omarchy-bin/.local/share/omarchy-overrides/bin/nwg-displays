@@ -1,0 +1,61 @@
+#!/usr/bin/python
+# Thin override of nwg-displays (0.5.x) for Hyprland.
+#
+# Upstream pairs each output box with a physical GDK monitor by LIST POSITION
+# (nwg_displays/tools.py, list_outputs): its outputs come from
+# `hyprctl monitors all`, which lists a disabled laptop screen first, while
+# GTK only knows the enabled outputs. With eDP-1 off, the eDP-1 box lights up
+# the indicator on the first external screen and the last box gets no monitor
+# at all ("Couldn't assign a Gdk.Monitor"). You then drag the wrong box.
+#
+# This wrapper re-pairs boxes by monitor model (and position when two screens
+# share a model) before the GUI is built. Everything else is upstream.
+import os
+import re
+import sys
+
+import nwg_displays.tools as tools
+
+_orig_list_outputs = tools.list_outputs
+
+
+def _match_by_model(outputs):
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        display = Gdk.Display.get_default()
+        monitors = [display.get_monitor(i) for i in range(display.get_n_monitors())]
+    except Exception:
+        return outputs
+
+    used = set()
+    for key, data in outputs.items():
+        data["monitor"] = None
+        if not data.get("active", True):
+            continue
+        candidates = [m for m in monitors if id(m) not in used and (m.get_model() or "") == (data.get("model") or "")]
+        if len(candidates) > 1:
+            x, y = data.get("x", 0), data.get("y", 0)
+            candidates.sort(key=lambda m: abs(m.get_geometry().x - x) + abs(m.get_geometry().y - y))
+        if candidates:
+            data["monitor"] = candidates[0]
+            used.add(id(candidates[0]))
+    return outputs
+
+
+def list_outputs(*args, **kwargs):
+    outputs = _orig_list_outputs(*args, **kwargs)
+    if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and outputs:
+        outputs = _match_by_model(outputs)
+    return outputs
+
+
+tools.list_outputs = list_outputs
+
+import nwg_displays.main as _main  # noqa: E402  (imports tools.list_outputs by name)
+_main.list_outputs = list_outputs
+
+if __name__ == "__main__":
+    sys.argv[0] = re.sub(r"(-script\.pyw|\.exe)?$", "", sys.argv[0])
+    sys.exit(_main.main())
