@@ -58,11 +58,11 @@ shell = json.load(open(shell_path))
 spec = json.load(open(entries_path))
 layout = shell.setdefault("bar", {}).setdefault("layout", {})
 changed = False
-def key(e): return e.get("id")
-# Retired entries: the short-lived tang.command plugin (replaced by the
-# built-in command modules) and the separate "display" button (folded into
-# the tang.monitor panel as "Arrange displays").
-retired = {"tang.command", "display"}
+def key(e): return (e.get("id"), e.get("name"))
+# Retired entries: the separate "display" button (folded into the tang.monitor
+# panel as "Arrange displays") and the built-in "tts" command module (now a
+# tang.command instance so the icon refreshes on click).
+retired = {"display", "tts"}
 for rows in layout.values():
     if any(e.get("id") in retired for e in rows):
         rows[:] = [e for e in rows if e.get("id") not in retired]
@@ -79,7 +79,7 @@ for section, block in spec.items():
         idx = int(block.get("index", len(rows)))
     rows[idx:idx] = new
     changed = True
-    print(f"bar: added {[e['id'] for e in new]} to {section}")
+    print(f"bar: added {[e.get('name') or e['id'] for e in new]} to {section}")
 if changed:
     json.dump(shell, open(shell_path, "w"), indent=2); open(shell_path, "a").write("\n")
 else:

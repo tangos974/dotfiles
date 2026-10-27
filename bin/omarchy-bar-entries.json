@@ -12,10 +12,10 @@
     "after": "omarchy.tray",
     "entries": [
       {
-        "id": "tts",
-        "type": "command",
-        "exec": "tts-ctl json",
-        "interval": 3,
+        "id": "tang.command",
+        "name": "tts",
+        "status": "tts-ctl json",
+        "interval": 60,
         "onClick": "tts-ctl toggle",
         "onMiddleClick": "tts-ctl force",
         "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
