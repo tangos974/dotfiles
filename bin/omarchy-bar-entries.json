@@ -1,27 +1,11 @@
 {
-  "_comment": "Bar entries seeded into ~/.config/omarchy/shell.json by setup-omarchy-plugins.sh (only when an entry with the same id+name is absent). `type: command` entries are Omarchy's built-in command modules (see /usr/share/omarchy/shell/plugins/bar/README.md); `tang.command` is the click-refreshing variant. Each block places its entries after an id or at an index in a section.",
+  "_comment": "Bar entries seeded into ~/.config/omarchy/shell.json by setup-omarchy-plugins.sh (only when an entry with the same id is absent). `type: command` entries are Omarchy's built-in command modules (see /usr/share/omarchy/shell/plugins/bar/README.md). Each block places its entries after an id or at an index in a section. Mic mute and read-aloud are indicators inside tang.indicators, not entries.",
   "blocks": [
     {
       "section": "center",
       "index": 0,
       "entries": [
         { "id": "omarchy.active-window" }
-      ]
-    },
-    {
-      "section": "center",
-      "after": "tang.indicators",
-      "entries": [
-        { "id": "omarchy.microphone" },
-        {
-          "id": "tang.command",
-          "name": "tts",
-          "status": "tts-ctl json",
-          "interval": 60,
-          "onClick": "tts-ctl toggle",
-          "onMiddleClick": "tts-ctl force",
-          "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
-        }
       ]
     },
     {

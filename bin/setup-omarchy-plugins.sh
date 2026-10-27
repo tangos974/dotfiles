@@ -64,8 +64,8 @@ def key(e): return (e.get("id"), e.get("name"))
 # Retired entries: the "display" and "cast" buttons (folded into the
 # tang.monitor panel as "Arrange displays" / "Cast screen"), the "vortix"
 # button (folded into tang.network) and the built-in "tts" command module
-# (now a tang.command instance so the icon refreshes on click).
-retired = {"display", "cast", "vortix", "tts"}
+# and the mic/read-aloud widgets (both are indicators inside tang.indicators).
+retired = {"display", "cast", "vortix", "tts", "tang.command", "omarchy.microphone"}
 for rows in layout.values():
     if any(e.get("id") in retired for e in rows):
         rows[:] = [e for e in rows if e.get("id") not in retired]
