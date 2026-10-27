@@ -9,8 +9,9 @@
 # This script then (idempotently):
 #   1. validates every plugin,
 #   2. swaps the cloned built-ins for their clones (manifest "clonedFrom"),
-#   3. seeds the bar entries from bin/omarchy-bar-entries.json (tang.command
-#      instances = the old Waybar custom modules, plus the active-window widget),
+#   3. seeds the bar entries from bin/omarchy-bar-entries.json (Omarchy's
+#      built-in `type: command` modules = the old Waybar custom modules, plus
+#      the active-window widget),
 #   4. restarts the shell.
 
 set -e
@@ -56,7 +57,13 @@ shell = json.load(open(shell_path))
 spec = json.load(open(entries_path))
 layout = shell.setdefault("bar", {}).setdefault("layout", {})
 changed = False
-def key(e): return (e.get("id"), e.get("name"))
+def key(e): return e.get("id")
+# Entries from the short-lived tang.command plugin (replaced by the built-in
+# command modules): drop them so the seed below can add the new ones.
+for rows in layout.values():
+    if any(e.get("id") == "tang.command" for e in rows):
+        rows[:] = [e for e in rows if e.get("id") != "tang.command"]
+        changed = True
 for section, block in spec.items():
     if section.startswith("_"): continue
     rows = layout.setdefault(section, [])
@@ -69,7 +76,7 @@ for section, block in spec.items():
         idx = int(block.get("index", len(rows)))
     rows[idx:idx] = new
     changed = True
-    print(f"bar: added {[e.get('name') or e['id'] for e in new]} to {section}")
+    print(f"bar: added {[e['id'] for e in new]} to {section}")
 if changed:
     json.dump(shell, open(shell_path, "w"), indent=2); open(shell_path, "a").write("\n")
 else:

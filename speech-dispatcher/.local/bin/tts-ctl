@@ -24,12 +24,13 @@ case "${1:-status}" in
     tip="Read aloud: SUPER+ALT+R (stop: +SHIFT)
 Voice: $v
 Left: on/off · Middle: force voice · Right: pick voice"
+    # The Omarchy bar command module only highlights class "active".
     if [ -e "$STATE/off" ]; then
-      jq -cn --arg t "$ICON_OFF" '{text:$t, class:"off", tooltip:"Read aloud: off\nLeft click to enable"}'
+      jq -cn --arg t "$ICON_OFF" '{text:$t, class:"", tooltip:"Read aloud: off\nLeft click to enable"}'
     elif [ -e "$STATE/force" ]; then
-      jq -cn --arg t "$ICON_ON $v" --arg tt "$tip (forced)" '{text:$t, class:"forced", tooltip:$tt}'
+      jq -cn --arg t "$ICON_ON $v" --arg tt "$tip (forced)" '{text:$t, class:"active", tooltip:$tt}'
     else
-      jq -cn --arg t "$ICON_ON" --arg tt "$tip (auto fr/en)" '{text:$t, class:"on", tooltip:$tt}'
+      jq -cn --arg t "$ICON_ON" --arg tt "$tip (auto fr/en)" '{text:$t, class:"", tooltip:$tt}'
     fi
     ;;
   status)

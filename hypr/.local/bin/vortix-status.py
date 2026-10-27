@@ -44,7 +44,8 @@ def main() -> None:
         tip = "OpenVPN active"
     else:
         tip = "VPN inactive"
-    cls = "connected" if (wg or ov) else "disconnected"
+    # "active" is the only class the Omarchy bar command module highlights.
+    cls = "active" if (wg or ov) else ""
     print(json.dumps({"text": "", "tooltip": tip + "\nClick: vortix", "class": cls}, ensure_ascii=False))
 
 
