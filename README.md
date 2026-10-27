@@ -51,7 +51,7 @@ The master script invokes them in four phases (see `bin/master-installation.sh`)
 ## Common per-feature scripts
 
 - `setup-keyboard-layouts.sh` — stows the fcitx5 profile (UK-intl / US / FR) and restarts fcitx5; CTRL+SPACE cycles layouts.
-- `install-hypr-extras.sh` — clones the split-monitor-workspaces Lua plugin and installs hypridle (see [Hyprland](#hyprland)).
+- `install-hypr-extras.sh` — installs hypridle (see [Hyprland](#hyprland)).
 - `install-ghostty.sh` — Ghostty as the xdg default terminal; removes the 3.x local desktop entry whose `+new-window` broke every app-id launch (TUIs, floating terminals) on Omarchy 4, which ships its own preload service.
 - `setup-systemd-lid-sleep.sh` — installs `/etc/systemd/{logind,sleep}.conf.d/` drop-ins for suspend-then-hibernate.
 - `setup-limine-quiet-boot.sh` — optional: edits `/boot/limine.conf` for a quieter boot screen (run manually).
@@ -68,7 +68,7 @@ Omarchy 4 ("Quattro") configures Hyprland in Lua and ships its own shell (bar, l
 - `monitors.lua` — the three known screens matched by EDID description (connector names change with the dock) at scale 1. Only monitor lines belong here: nwg-displays regenerates the file.
 - `envs.lua` — `GDK_SCALE=1` and the override dir ahead of `/usr/share/omarchy/bin` on the PATH Hyprland hands to everything it launches.
 - `windowrules.lua` — opacity overrides (absolute, via `override`, since Hyprland multiplies opacity rules) and floating rules for the display and cast dialogs.
-- `workspaces.lua` — per-monitor workspace numbering through the pure-Lua [split-monitor-workspaces](https://github.com/zjeffer/split-monitor-workspaces) plugin, cloned into `~/.config/hypr/plugins/` by `install-hypr-extras.sh`. Each monitor owns workspaces 1–10; SUPER+n means "n on this monitor".
+- `workspaces.lua` — the ten workspaces are dealt across the connected screens left to right (3 / 3 / 4 on three screens, 5 / 5 on two, remainder to the rightmost) and re-dealt when a monitor comes or goes, with existing workspaces following the new deal. Numbers stay global, so Omarchy's SUPER+n lands on workspace n wherever it lives. Lua port of the old adapt-workspaces + watch-monitor-events scripts.
 - `hypridle.conf` + `autostart.lua` — the shell owns the screensaver (5 min) and lock (10 min) timings in `~/.config/omarchy/shell.json`; hypridle only adds suspend-then-hibernate at 10 min, and skips it while Omarchy's built-in *Stay awake* toggle (`SUPER+CTRL+I`) is on.
 
 Scripts the keybinds call live in `hypr/.local/bin/`: `mic-all.py` mutes every PipeWire capture source (upstream only mutes the default one), `keyboard-layout-cycle.sh` steps the xkb layout and mirrors it into fcitx5, `share-picker-cached` is the screen-share picker from `xdph.conf`.
@@ -80,7 +80,7 @@ The screensaver keeps omarchy's mechanism (tte effects in a fullscreen terminal 
 Everything on the Omarchy 4 bar is a Quickshell plugin, and built-ins can be cloned and edited (`omarchy plugin clone <id>`). The plugins live in `omarchy/.config/omarchy/plugins/` and are stowed like everything else: the shell forbids symlinks *inside* a plugin folder, but stow folds the whole `plugins/` directory into a single symlink, so each plugin folder stays a real directory. `setup-omarchy-plugins.sh` validates them, swaps each cloned built-in for its clone, seeds the bar entries from `bin/omarchy-bar-entries.json` and restarts the shell; re-run it after adding a plugin or an entry.
 
 - `tang.keyboard-layout` — clone of the keyboard-layout widget. Upstream labels the layout by xkb language brief, which reads **EN** for both `gb` (UK-intl) and `us`; the clone labels by the layout code from `kb_layout` instead (**GB / US / FR**).
-- `tang.workspaces` — clone of the workspaces widget made monitor-aware for split-monitor-workspaces: each screen's bar lists only its own monitor's workspaces, labelled 1–10 by position, so clicking "3" on the second screen switches that screen.
+- `tang.workspaces` — clone of the workspaces widget made monitor-aware: each screen's bar lists only the workspaces dealt to that monitor (1–3, 4–6, 7–10), so the numbers on a bar are the ones that screen owns.
 - `tang.monitor` — clone of the display panel with two extra rows: **Arrange displays** (nwg-displays, also on right-click of the icon; the built-in panel covers brightness, scale and the laptop display but not positions) and **Cast screen** (Miracast via gnome-network-displays).
 - `tang.indicators` — clone of the indicators cluster with two extra indicators, mic mute (lit while muted; click mutes every capture source via `mic-all.py`) and read-aloud (lit while on; left toggles, middle forces the voice, right picks one; re-read right after each click), and dictation on the mic-with-bubble glyph (󰍮) so the three voice items stay apart: plain mic (󰍬/󰍭) is mute, mic-with-bubble is dictation, speech-bubble-with-waves (󰔊/󰔋) is read-aloud.
 - `tang.network` — clone of the network panel with VPN folded in: the icon (Wi-Fi bars, a wired plug on Ethernet, crossed-out when offline) turns accent-coloured while a WireGuard or vortix OpenVPN tunnel is up (`vortix-status.py`), and a VPN row in the panel opens vortix.

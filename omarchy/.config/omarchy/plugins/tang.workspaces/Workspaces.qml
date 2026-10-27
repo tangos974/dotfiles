@@ -5,11 +5,10 @@ import Quickshell.Hyprland
 import qs.Commons
 import qs.Ui
 
-// Clone of omarchy.workspaces made monitor-aware for split-monitor-workspaces:
-// each bar lists only the workspaces that live on its own monitor and labels
-// them 1..n by position, so clicking "3" on the second screen switches THAT
-// screen (upstream always showed global ids 1..10, which all sit on the first
-// monitor under the plugin).
+// Clone of omarchy.workspaces made monitor-aware: each screen's bar lists only
+// the workspaces that live on that monitor (hypr/workspaces.lua deals the ten
+// global numbers across screens), so the left screen shows 1-3, the next 4-6,
+// and so on. Upstream always showed all of 1..10 on every bar.
 BarWidget {
   id: root
   moduleName: "tang.workspaces"
@@ -83,7 +82,7 @@ BarWidget {
         readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
         // Active on its own monitor, not just the globally focused one.
         readonly property bool focused: workspace !== null && workspace.active
-        readonly property int label: index + 1
+        readonly property int label: modelData
 
         bar: root.bar
         text: focused ? "󱓻" : (label === 10 ? "0" : String(label))
