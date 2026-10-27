@@ -72,14 +72,15 @@ def cmd_status() -> None:
     }, ensure_ascii=False))
 
 
-def cmd_toggle(*, osd: bool) -> None:
+def cmd_toggle(*, osd: bool, force: int | None = None) -> None:
+    """force=1 mutes all, force=0 unmutes all, None toggles."""
     sources = capture_sources(_pactl_sources())
     if not sources:
         if osd:
             show_osd(True)
         return
     any_unmuted = any(s.get("mute") is not True for s in sources)
-    new_mute = 1 if any_unmuted else 0
+    new_mute = force if force is not None else (1 if any_unmuted else 0)
     for s in sources:
         subprocess.run(
             ["pactl", "set-source-mute", str(s["index"]), str(new_mute)],
@@ -95,13 +96,16 @@ def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="Print JSON mute state")
-    t = sub.add_parser("toggle", help="Mute all if any live; else unmute all")
-    t.add_argument("--osd", action="store_true", help="Show the Omarchy OSD")
+    for name, help_text in (("toggle", "Mute all if any live; else unmute all"),
+                            ("mute", "Mute all capture sources"),
+                            ("unmute", "Unmute all capture sources")):
+        sp = sub.add_parser(name, help=help_text)
+        sp.add_argument("--osd", action="store_true", help="Show the Omarchy OSD")
     args = p.parse_args()
     if args.cmd == "status":
         cmd_status()
     else:
-        cmd_toggle(osd=args.osd)
+        cmd_toggle(osd=args.osd, force={"mute": 1, "unmute": 0}.get(args.cmd))
     return 0
 
 

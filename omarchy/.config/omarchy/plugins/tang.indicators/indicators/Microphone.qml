@@ -3,9 +3,10 @@ import Quickshell
 import Quickshell.Services.Pipewire
 import qs.Ui
 
-// Microphone mute as an indicator: lit while muted (a mode you turned on),
-// hidden until hover otherwise, like Stay awake. State follows the default
-// source live through PipeWire; the click mutes EVERY capture source via
+// Microphone as an indicator. Muted is the default here (autostart.lua mutes
+// everything at login), so the indicator lights up while a mic is LIVE and
+// hides until hover while muted, like Stay awake. State follows the default
+// source live through PipeWire; the click toggles EVERY capture source via
 // mic-all.py (dock mic, laptop mic, webcam), same as the XF86AudioMicMute key.
 BarIndicator {
   id: root
@@ -13,11 +14,11 @@ BarIndicator {
   readonly property var source: Pipewire.defaultAudioSource
   readonly property bool muted: source && source.audio ? source.audio.muted : false
 
-  active: muted
-  activeText: "󰍭"
-  inactiveText: "󰍬"
-  activeTooltipText: "Microphones muted · click to unmute"
-  inactiveTooltipText: "Mute all microphones"
+  active: !muted
+  activeText: "󰍬"
+  inactiveText: "󰍭"
+  activeTooltipText: "Microphones live · click to mute all"
+  inactiveTooltipText: "Microphones muted · click to unmute"
 
   PwObjectTracker { objects: root.source ? [root.source] : [] }
 

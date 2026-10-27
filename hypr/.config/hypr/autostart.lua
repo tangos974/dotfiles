@@ -6,3 +6,6 @@
 if o.cmd_present("hypridle") then
   o.launch_on_start("hypridle")
 end
+
+-- Microphones start muted; the mic indicator lights up when one is live.
+o.exec_on_start("mic-all.py mute")
