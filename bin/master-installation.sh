@@ -81,6 +81,9 @@ echo "  -> Text-to-speech (speech-dispatcher -> FastKoko)"
 echo "  -> Keyboard layouts (UK / US / FR via fcitx5)"
 "$SCRIPT_DIR/setup-keyboard-layouts.sh"
 
+echo "  -> Omarchy shell plugins (bar keyboard-layout widget showing GB/US/FR)"
+"$SCRIPT_DIR/setup-omarchy-plugins.sh"
+
 echo "  -> Ghostty preload (systemd user service override)"
 stow_pkg systemd-user
 if command -v systemctl >/dev/null 2>&1; then

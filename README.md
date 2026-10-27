@@ -28,6 +28,7 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides of upstream omarchy commands (currently only `omarchy-launch-webapp`, routing web apps to the Mullvad WebApps profile). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
 | `systemd-user/`    | `~/.config/systemd/user/`            | Drop-ins for user systemd services (Ghostty preload, UI CPU priority)       |
 | `uwsm/`            | `~/.config/uwsm/`                    | uwsm session env (default browser, editor, terminal)                        |
+| `omarchy-plugins/` | (copied, not stowed — see [Shell plugins](#shell-plugins)) | Omarchy shell (Quickshell) plugins: a keyboard-layout bar widget that shows GB / US / FR |
 | `bin/`             | (not stowed — invoked directly)      | All the install / setup / runtime scripts                                   |
 | `opencode/`        | `~/.config/opencode/`                | OpenCode agent config (see [OpenCode](#opencode)): default model + homelab llama-swap provider, custom agents, SearXNG MCP server, and agent prompts. Runtime state (`opencode.db`, `node_modules/`, …) is gitignored. |
 | `mise/`            | `~/.config/mise/`                    | [mise](https://mise.jdx.dev) tool pins: `node` on the LTS line; `go`/`python`/`uv`/`terraform`/`ansible-core` tracking `latest`. Shell activation lives in `bash/.bashrc`; `install-mise.sh` installs mise + the tools. |
@@ -73,6 +74,12 @@ Omarchy 4 ("Quattro") configures Hyprland in Lua and ships its own shell (bar, l
 Scripts the keybinds call live in `hypr/.local/bin/`: `mic-all.py` mutes every PipeWire capture source (upstream only mutes the default one), `keyboard-layout-cycle.sh` steps the xkb layout and mirrors it into fcitx5, `share-picker-cached` is the screen-share picker from `xdph.conf`.
 
 The screensaver keeps omarchy's mechanism (tte effects in a fullscreen terminal per monitor); only the art changes — `omarchy/.config/omarchy/branding/screensaver.txt` stows a pixel wave over the default omarchy logo.
+
+## Shell plugins
+
+Everything on the Omarchy 4 bar is a Quickshell plugin, and built-ins can be cloned into `~/.config/omarchy/plugins/` and edited (`omarchy plugin clone <id>`). The shell rejects symlinks inside a plugin folder, so `omarchy-plugins/` is not a stow package: `setup-omarchy-plugins.sh` copies each plugin into place, validates it and restarts the shell. Re-run it after editing.
+
+- `tang.keyboard-layout` — clone of the keyboard-layout widget. Upstream labels the layout by xkb language brief, which reads **EN** for both `gb` (UK-intl) and `us`; the clone labels by the layout code from `kb_layout` instead (**GB / US / FR**), falling back to upstream's behaviour when a keyboard has a single layout.
 
 ## UI CPU priority
 
