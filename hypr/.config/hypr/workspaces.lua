@@ -41,10 +41,19 @@ end
 
 deal()
 
--- Hyprland reports a new output before its geometry settles; give it a beat.
-hl.on("monitor.added", function()
-  hl.timer(deal, { timeout = 500, type = "oneshot" })
-end)
-hl.on("monitor.removed", function()
-  hl.timer(deal, { timeout = 200, type = "oneshot" })
-end)
+-- The deal above runs while the config is still loading, before new monitor
+-- positions (monitors.lua rewritten by nwg-displays, a toggled screen) are
+-- applied, so it can see the old order. Re-deal once things have settled:
+-- after every config reload, at session start, and when a monitor comes or
+-- goes. Guarded so reloads don't stack duplicate handlers.
+local function redeal_soon(delay)
+  hl.timer(deal, { timeout = delay, type = "oneshot" })
+end
+
+if not _G.tang_workspaces_hooked then
+  _G.tang_workspaces_hooked = true
+  hl.on("hyprland.start", function() redeal_soon(800) end)
+  hl.on("config.reloaded", function() redeal_soon(600) end)
+  hl.on("monitor.added", function() redeal_soon(800) end)
+  hl.on("monitor.removed", function() redeal_soon(300) end)
+end
