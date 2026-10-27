@@ -21,13 +21,6 @@
         "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
       },
       {
-        "id": "cast",
-        "type": "command",
-        "text": "󰄘",
-        "tooltip": "Cast screen\n\nMiracast to a TV/dongle (gnome-network-displays).",
-        "onClick": "uwsm-app -- gnome-network-displays"
-      },
-      {
         "id": "memory-swap",
         "type": "command",
         "exec": "memory-swap-icon.py",

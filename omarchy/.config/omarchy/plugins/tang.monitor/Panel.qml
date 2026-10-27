@@ -318,6 +318,12 @@ Panel {
     Quickshell.execDetached(["uwsm-app", "--", "nwg-displays"])
   }
 
+  // Miracast to a TV/dongle via gnome-network-displays.
+  function castScreen() {
+    root.close()
+    Quickshell.execDetached(["uwsm-app", "--", "gnome-network-displays"])
+  }
+
   function setScale(scale) {
     actionProc.command = ["bash", "-c", "omarchy-hyprland-monitor-scaling " + scale]
     if (!actionProc.running) actionProc.running = true
@@ -853,6 +859,18 @@ Panel {
             verticalPadding: Style.spacing.controlPaddingY
             bordered: true
             onClicked: root.arrangeDisplays()
+          }
+
+          Button {
+            width: parent.width
+            text: "󰄘  Cast screen (Miracast)"
+            fontSize: Style.font.body
+            foreground: root.bar.foreground
+            fontFamily: root.bar.fontFamily
+            horizontalPadding: Style.spacing.sm
+            verticalPadding: Style.spacing.controlPaddingY
+            bordered: true
+            onClicked: root.castScreen()
           }
 
           Item {

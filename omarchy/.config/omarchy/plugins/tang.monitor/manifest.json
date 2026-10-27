@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tang.monitor",
-  "name": "Display (with Arrange displays)",
+  "name": "Display (arrange + cast)",
   "version": "1.0.0",
   "author": "Omarchy",
   "description": "Brightness slider and laptop display controls",
@@ -12,7 +12,7 @@
     "barWidget": "Panel.qml"
   },
   "barWidget": {
-    "displayName": "Display (with Arrange displays)",
+    "displayName": "Display (arrange + cast)",
     "description": "Brightness slider and laptop display controls",
     "category": "System",
     "allowMultiple": false
