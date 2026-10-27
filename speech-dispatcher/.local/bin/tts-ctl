@@ -24,11 +24,11 @@ case "${1:-status}" in
     # every bar (one per monitor), so no jq: plain printf, nothing to escape.
     v=$(voice)
     if [ -e "$STATE/off" ]; then
-      printf '{"text":"%s","class":"","tooltip":"Read aloud: off\nLeft click to enable"}\n' "$ICON_OFF"
+      printf '{"text":"%s","class":"","tooltip":"Read aloud: off\\nLeft click to enable"}\n' "$ICON_OFF"
     elif [ -e "$STATE/force" ]; then
-      printf '{"text":"%s %s","class":"active","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\nVoice: %s (forced)\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v" "$v"
+      printf '{"text":"%s %s","class":"active","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\\nVoice: %s (forced)\\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v" "$v"
     else
-      printf '{"text":"%s","class":"","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\nVoice: %s (auto fr/en)\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v"
+      printf '{"text":"%s","class":"","tooltip":"Read aloud: SUPER+ALT+R (stop: +SHIFT)\\nVoice: %s (auto fr/en)\\nLeft: on/off · Middle: force voice · Right: pick voice"}\n' "$ICON_ON" "$v"
     fi
     ;;
   status)
