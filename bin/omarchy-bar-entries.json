@@ -1,49 +1,58 @@
 {
-  "_comment": "Bar entries seeded into ~/.config/omarchy/shell.json by setup-omarchy-plugins.sh (only when an entry with the same id is absent). The `type: command` ones are Omarchy's built-in command modules (see /usr/share/omarchy/shell/plugins/bar/README.md), the equivalent of the old Waybar custom modules.",
-  "center": {
-    "index": 0,
-    "entries": [
-      {
-        "id": "omarchy.active-window"
-      }
-    ]
-  },
-  "right": {
-    "after": "omarchy.tray",
-    "entries": [
-      {
-        "id": "tang.command",
-        "name": "tts",
-        "status": "tts-ctl json",
-        "interval": 60,
-        "onClick": "tts-ctl toggle",
-        "onMiddleClick": "tts-ctl force",
-        "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
-      },
-      {
-        "id": "memory-swap",
-        "type": "command",
-        "exec": "memory-swap-icon.py",
-        "interval": 10,
-        "onClick": "omarchy-launch-or-focus-tui btop",
-        "onRightClick": "omarchy-launch-terminal"
-      },
-      {
-        "id": "cpu",
-        "type": "command",
-        "text": "󰍛",
-        "tooltip": "CPU\n\nLeft: btop · Right: terminal",
-        "onClick": "omarchy-launch-or-focus-tui btop",
-        "onRightClick": "omarchy-launch-terminal"
-      },
-      {
-        "id": "disk",
-        "type": "command",
-        "exec": "disk-usage-icon.py",
-        "interval": 60,
-        "onClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'cd / && if command -v dust >/dev/null; then dust -r; else df -h; fi; read -n 1 -s'",
-        "onRightClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'exec \"$HOME/dotfiles/bin/csud\"'"
-      }
-    ]
-  }
+  "_comment": "Bar entries seeded into ~/.config/omarchy/shell.json by setup-omarchy-plugins.sh (only when an entry with the same id+name is absent). `type: command` entries are Omarchy's built-in command modules (see /usr/share/omarchy/shell/plugins/bar/README.md); `tang.command` is the click-refreshing variant. Each block places its entries after an id or at an index in a section.",
+  "blocks": [
+    {
+      "section": "center",
+      "index": 0,
+      "entries": [
+        { "id": "omarchy.active-window" }
+      ]
+    },
+    {
+      "section": "center",
+      "after": "tang.indicators",
+      "entries": [
+        { "id": "omarchy.microphone" },
+        {
+          "id": "tang.command",
+          "name": "tts",
+          "status": "tts-ctl json",
+          "interval": 60,
+          "onClick": "tts-ctl toggle",
+          "onMiddleClick": "tts-ctl force",
+          "onRightClick": "omarchy-launch-tui --app-id=TUI.float tts-ctl voice"
+        }
+      ]
+    },
+    {
+      "section": "right",
+      "after": "omarchy.tray",
+      "entries": [
+        {
+          "id": "memory-swap",
+          "type": "command",
+          "exec": "memory-swap-icon.py",
+          "interval": 10,
+          "onClick": "omarchy-launch-or-focus-tui btop",
+          "onRightClick": "omarchy-launch-terminal"
+        },
+        {
+          "id": "cpu",
+          "type": "command",
+          "text": "󰍛",
+          "tooltip": "CPU\n\nLeft: btop · Right: terminal",
+          "onClick": "omarchy-launch-or-focus-tui btop",
+          "onRightClick": "omarchy-launch-terminal"
+        },
+        {
+          "id": "disk",
+          "type": "command",
+          "exec": "disk-usage-icon.py",
+          "interval": 60,
+          "onClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'cd / && if command -v dust >/dev/null; then dust -r; else df -h; fi; read -n 1 -s'",
+          "onRightClick": "omarchy-launch-tui --app-id=TUI.float bash -lc 'exec \"$HOME/dotfiles/bin/csud\"'"
+        }
+      ]
+    }
+  ]
 }

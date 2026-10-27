@@ -40,6 +40,7 @@ tang.workspaces left
 tang.bluetooth right
 tang.monitor right
 tang.network right
+tang.indicators center
 "
 list="$(omarchy plugin list 2>/dev/null || true)"
 echo "$SECTIONS" | while read -r id section; do
@@ -69,12 +70,13 @@ for rows in layout.values():
     if any(e.get("id") in retired for e in rows):
         rows[:] = [e for e in rows if e.get("id") not in retired]
         changed = True
-for section, block in spec.items():
-    if section.startswith("_"): continue
+present = {key(e) for rows in layout.values() for e in rows}
+for block in spec["blocks"]:
+    section = block["section"]
     rows = layout.setdefault(section, [])
-    present = {key(e) for e in rows}
     new = [e for e in block["entries"] if key(e) not in present]
     if not new: continue
+    present |= {key(e) for e in new}
     if "after" in block:
         idx = next((i + 1 for i, e in enumerate(rows) if e.get("id") == block["after"]), len(rows))
     else:
