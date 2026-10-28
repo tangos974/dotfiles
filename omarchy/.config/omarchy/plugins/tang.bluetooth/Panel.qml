@@ -23,6 +23,17 @@ Panel {
   property var pendingActions: ({})
 
   readonly property var adapter: Bluetooth.defaultAdapter
+  // Off = the adapter gone on this laptop (the rfkill block cuts the USB
+  // controller). An open panel over a vanished adapter has nothing to show and
+  // used to turn the radio back on at the next click on the icon, so it closes.
+  // A power-on runs detached and the adapter only returns a few seconds later;
+  // powerOnPending stops every click in that window from spawning one more.
+  property bool powerOnPending: false
+  onAdapterChanged: {
+    if (adapter) { powerOnPending = false; powerOnPendingReset.stop() }
+    else if (opened) close()
+  }
+  Timer { id: powerOnPendingReset; interval: 8000; onTriggered: root.powerOnPending = false }
 
   // True while this instance owes BlueZ a StopDiscovery: set when it starts
   // discovery (or opens onto a session already running) and cleared once
@@ -639,6 +650,9 @@ Panel {
   function toggleBluetooth() {
     if (!adapter) {
       // No adapter = rfkill-blocked; unblocking brings it back and powers it up.
+      if (powerOnPending) return
+      powerOnPending = true
+      powerOnPendingReset.restart()
       Quickshell.execDetached(["omarchy-bluetooth-power", "on"])
       return
     }
@@ -662,8 +676,11 @@ Panel {
     bar: root.bar
     text: root.icon
     onPressed: function(b) {
-      if (b === Qt.RightButton || !root.adapter) root.toggleBluetooth()
-      else root.toggle()
+      if (b === Qt.RightButton) { root.toggleBluetooth(); return }
+      // Adapter gone = Bluetooth off: a left click powers it back on, unless
+      // the panel is still up, in which case it only closes it.
+      if (!root.adapter) { if (root.opened) root.close(); else root.toggleBluetooth(); return }
+      root.toggle()
     }
   }
 
