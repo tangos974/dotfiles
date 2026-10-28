@@ -98,6 +98,9 @@ echo "  -> OpenCode config (config only; binary installed separately)"
 echo "  -> systemd-logind lid + sleep drop-ins (suspend-then-hibernate)"
 "$SCRIPT_DIR/setup-systemd-lid-sleep.sh"
 
+echo "  -> Battery charge window 50-90% on AC (Dell charge control; skipped if absent)"
+[ -f /sys/class/power_supply/BAT0/charge_type ] && "$SCRIPT_DIR/setup-battery-charge-limit.sh" || true
+
 echo "  -> Preload daemon (system-wide AUR readahead service)"
 "$SCRIPT_DIR/install-preload-daemon.sh"
 

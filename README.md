@@ -54,6 +54,7 @@ The master script invokes them in four phases (see `bin/master-installation.sh`)
 - `install-hypr-extras.sh` — installs hypridle (see [Hyprland](#hyprland)).
 - `install-ghostty.sh` — Ghostty as the xdg default terminal; removes the 3.x local desktop entry whose `+new-window` broke every app-id launch (TUIs, floating terminals) on Omarchy 4, which ships its own preload service.
 - `setup-systemd-lid-sleep.sh` — installs `/etc/systemd/{logind,sleep}.conf.d/` drop-ins for suspend-then-hibernate.
+- `setup-battery-charge-limit.sh` — keeps the battery between 50 and 90% on AC through the kernel's Dell charge control (`charge_type=Custom` plus the start/end thresholds, persisted by a udev rule). Omarchy shows the thresholds even when the mode is still Fast, which is why the bar can say 50–90% while the cell sits at 100%.
 - `setup-limine-quiet-boot.sh` — optional: edits `/boot/limine.conf` for a quieter boot screen (run manually).
 - `setup-mullvad-profiles.sh` / `setup-mullvad-policies.sh` — install Mullvad Browser configuration (see [Mullvad Browser profiles](#mullvad-browser-profiles)).
 - `install-speech-dispatcher.sh` — installs speech-dispatcher wired to homelab TTS (see [Text-to-speech (FastKoko)](#text-to-speech-fastkoko)).
