@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Install the preload AUR package (readahead daemon) and enable the system service.
-# This is NOT Ghostty's app-com.mitchellh.ghostty.service — see setup-ghostty-preload.sh.
+# This is NOT Ghostty's app-com.mitchellh.ghostty.service (that one is Omarchy's own preload).
 
 set -euo pipefail
 

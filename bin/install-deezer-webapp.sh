@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Install the Deezer webapp launcher (icon + omarchy-webapp-install entry).
-# The Hypr binding (SUPER+SHIFT+M -> Deezer) is committed in hypr/bindings.conf —
+# The Hypr binding (SUPER+SHIFT+M -> Deezer) is committed in hypr/bindings.lua —
 # it is NOT modified by this script.
 
 set -eu
@@ -30,4 +30,4 @@ omarchy-webapp-install \
 
 echo "Done."
 echo "  Launcher: Deezer (Super+Space)."
-echo "  Binding:  SUPER+SHIFT+M (committed in hypr/bindings.conf)."
+echo "  Binding:  SUPER+SHIFT+M (committed in hypr/bindings.lua)."
