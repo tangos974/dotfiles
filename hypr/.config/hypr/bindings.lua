@@ -28,6 +28,17 @@ o.bind("SUPER + ALT + SHIFT + R", "Stop reading aloud", "speak-selection stop")
 -- hotkey yet; this intercepts fcitx5's CTRL+SPACE so both stay in sync.
 o.bind("CTRL + SPACE", "Cycle keyboard layout", "keyboard-layout-cycle.sh")
 
+-- Dictation push-to-talk that copes with mics muted by default: F9 unmutes
+-- (if needed) before recording and re-mutes on release; SUPER+CTRL+X toggles
+-- the same way. Replaces Omarchy's voxtype binds, which assume a live mic.
+if o.cmd_present("voxtype") then
+  hl.unbind("F9")
+  hl.unbind("SUPER + CTRL + X")
+  o.bind("F9", "Start dictation (push-to-talk)", "dictate-ptt.sh start")
+  o.bind("F9", "Stop dictation (push-to-talk)", "dictate-ptt.sh stop", { release = true })
+  o.bind("SUPER + CTRL + X", "Toggle dictation", "dictate-ptt.sh toggle")
+end
+
 -- Mute ALL capture devices, not just the default source (Omarchy default).
 hl.unbind("XF86AudioMicMute")
 o.bind("XF86AudioMicMute", "Mute all microphones", "mic-all.py toggle --osd", { locked = true })
