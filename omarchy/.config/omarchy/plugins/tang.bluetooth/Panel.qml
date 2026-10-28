@@ -388,7 +388,7 @@ Panel {
 
   function activateCursor() {
     if (focusSection === "header") {
-      toggleBluetooth()
+      toggleBluetooth("keyboard")
       return
     }
     if (actionFocused) {
@@ -647,15 +647,18 @@ Panel {
   // Asking for a direction rather than a toggle: the helper runs detached and the
   // switch only moves once BlueZ catches up, so a second click inside that window
   // would re-read the old state and undo the first.
-  function toggleBluetooth() {
+  function toggleBluetooth(reason) {
+    reason = reason || "unknown"
     if (!adapter) {
       // No adapter = rfkill-blocked; unblocking brings it back and powers it up.
       if (powerOnPending) return
       powerOnPending = true
       powerOnPendingReset.restart()
+      console.log("tang.bluetooth: power on (" + reason + ")")
       Quickshell.execDetached(["omarchy-bluetooth-power", "on"])
       return
     }
+    console.log("tang.bluetooth: power " + (adapter.enabled ? "off" : "on") + " (" + reason + ")")
     Quickshell.execDetached(["omarchy-bluetooth-power", adapter.enabled ? "off" : "on"])
   }
 
@@ -667,7 +670,7 @@ Panel {
     function show() { root.open() }
     function hide() { root.close() }
     function toggle() { root.toggle() }
-    function toggleBluetooth() { root.toggleBluetooth() }
+    function toggleBluetooth() { root.toggleBluetooth("ipc") }
   }
 
   BarIconButton {
@@ -676,10 +679,10 @@ Panel {
     bar: root.bar
     text: root.icon
     onPressed: function(b) {
-      if (b === Qt.RightButton) { root.toggleBluetooth(); return }
-      // Adapter gone = Bluetooth off: a left click powers it back on, unless
-      // the panel is still up, in which case it only closes it.
-      if (!root.adapter) { if (root.opened) root.close(); else root.toggleBluetooth(); return }
+      if (b === Qt.RightButton) { root.toggleBluetooth("right-click"); return }
+      // Adapter gone = Bluetooth off. A left click never powers it back on:
+      // that is the right click's job (or the switch once the panel is back).
+      if (!root.adapter) { if (root.opened) root.close(); return }
       root.toggle()
     }
   }
@@ -707,7 +710,7 @@ Panel {
       onTabRequested: function(direction) { root.switchPanel(direction) }
       onDeleteRequested: if (root.cursorActive) root.deleteSelected()
       onTextKey: function(t) {
-        if (t === "b" || t === "B") root.toggleBluetooth()
+        if (t === "b" || t === "B") root.toggleBluetooth("key b")
       }
 
       Column {
@@ -744,7 +747,7 @@ Panel {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             onHovered: function(on) { if (on) root.setHeaderCursor() }
-            onToggled: root.toggleBluetooth()
+            onToggled: root.toggleBluetooth("switch")
 
             PanelToolTip {
               visible: powerSwitch.containsMouse
