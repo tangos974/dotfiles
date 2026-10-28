@@ -41,6 +41,7 @@ tang.bluetooth right
 tang.monitor right
 tang.network right
 tang.indicators center
+tang.power right
 "
 list="$(omarchy plugin list 2>/dev/null || true)"
 echo "$SECTIONS" | while read -r id section; do
