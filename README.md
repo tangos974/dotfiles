@@ -73,7 +73,7 @@ Omarchy 4 ("Quattro") configures Hyprland in Lua and ships its own shell (bar, l
 
 Scripts the keybinds call live in `hypr/.local/bin/`: `mic-all.py` mutes every PipeWire capture source (upstream only mutes the default one), `keyboard-layout-cycle.sh` steps the xkb layout and mirrors it into fcitx5, `share-picker-cached` is the screen-share picker from `xdph.conf`.
 
-Branding lives in `omarchy/.config/omarchy/branding/` (stowed): `screensaver.txt` is a pixel wave the screensaver animates with tte effects in a fullscreen terminal per monitor, and `about.txt` is Hokusai's Great Wave as 24-bit colour half-block art for the About screen and fastfetch, rendered by `bin/render-halfblock-art.py` from the public-domain print (54 columns). Because the art is ANSI, the `fastfetch/` package overrides Omarchy's system fastfetch config with one change: the logo is printed raw (`file-raw`). `omarchy branding about reset` would overwrite `about.txt` with the stock icon; re-stow to get the wave back.
+Branding lives in `omarchy/.config/omarchy/branding/` (stowed): `screensaver.txt` is a pixel wave the screensaver animates with tte effects in a fullscreen terminal per monitor, and `about.txt` is Hokusai's Great Wave as 24-bit colour half-block art for the About screen and fastfetch, rendered by `bin/render-halfblock-art.py` from a square crop of the public-domain print (left 870×870 px of the 1280-wide Wikimedia scan, so 54 columns give 27 rows, the height of the info block). Because the art is ANSI, the `fastfetch/` package overrides Omarchy's system fastfetch config with one change: the logo is printed raw (`file-raw`). `omarchy branding about reset` would overwrite `about.txt` with the stock icon; re-stow to get the wave back.
 
 ## Shell plugins
 
