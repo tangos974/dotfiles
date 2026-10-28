@@ -20,4 +20,8 @@
 **/claude_notes/**
 
 # Monitor live files
-**/monitors.conf__pycache__/
+**/monitors.conf
+
+# Python bytecode (the nwg-displays override is Python)
+__pycache__/
+*.pyc
