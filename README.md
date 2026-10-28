@@ -19,7 +19,6 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | Directory          | Stow target                          | What it provides                                                            |
 |--------------------|--------------------------------------|-----------------------------------------------------------------------------|
 | `bash/`            | `~/.bashrc`                          | Omarchy-aware bash rc                                                       |
-| `fastfetch/`       | `~/.config/fastfetch/`               | fastfetch config                                                            |
 | `ghostty/`         | `~/.config/ghostty/`                 | Ghostty terminal config                                                     |
 | `hypr/`            | `~/.config/hypr/`, `~/.local/bin/`   | Hyprland Lua config (see [Hyprland](#hyprland)) plus the small scripts its keybinds call |
 | `mullvad-default/` | (linked manually into Mullvad profiles) | `user.js` + `userChrome.css` for non-WebApps profiles                    |
