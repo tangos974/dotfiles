@@ -5,7 +5,9 @@
       "section": "center",
       "index": 0,
       "entries": [
-        { "id": "omarchy.active-window" }
+        {
+          "id": "omarchy.active-window"
+        }
       ]
     },
     {
@@ -23,8 +25,8 @@
         {
           "id": "cpu",
           "type": "command",
-          "text": "󰍛",
-          "tooltip": "CPU\n\nLeft: btop · Right: terminal",
+          "exec": "cpu-usage.py",
+          "interval": 5,
           "onClick": "omarchy-launch-or-focus-tui btop",
           "onRightClick": "omarchy-launch-terminal"
         },
