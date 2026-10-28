@@ -85,7 +85,8 @@ echo "  -> Omarchy shell plugins (bar keyboard-layout widget showing GB/US/FR)"
 "$SCRIPT_DIR/setup-omarchy-plugins.sh"
 
 echo "  -> User systemd drop-ins (UI CPU priority)"
-stow_pkg systemd-user
+# Unfolded: systemd ignores drop-ins behind a symlinked *.d directory.
+stow -t "$HOME" --no-folding systemd-user
 if command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload
   # systemctl --user try-restart app-com.mitchellh.ghostty.service 2>/dev/null || true
