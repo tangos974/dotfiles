@@ -24,15 +24,11 @@ Panel {
 
   readonly property var adapter: Bluetooth.defaultAdapter
   // Off = the adapter gone on this laptop (the rfkill block cuts the USB
-  // controller). An open panel over a vanished adapter has nothing to show and
-  // used to turn the radio back on at the next click on the icon, so it closes.
+  // controller); the panel then reads "Turned Off" with its switch still there.
   // A power-on runs detached and the adapter only returns a few seconds later;
   // powerOnPending stops every click in that window from spawning one more.
   property bool powerOnPending: false
-  onAdapterChanged: {
-    if (adapter) { powerOnPending = false; powerOnPendingReset.stop() }
-    else if (opened) close()
-  }
+  onAdapterChanged: if (adapter) { powerOnPending = false; powerOnPendingReset.stop() }
   Timer { id: powerOnPendingReset; interval: 8000; onTriggered: root.powerOnPending = false }
 
   // True while this instance owes BlueZ a StopDiscovery: set when it starts
@@ -89,7 +85,7 @@ Panel {
   ]
   readonly property bool rotatingPhrases: adapter && adapter.enabled
   readonly property string heroStatusText: {
-    if (!adapter) return "No adapter"
+    if (!adapter) return "Turned Off"
     if (!adapter.enabled) return "Turned Off"
     return activePhrases[phraseIndex % activePhrases.length]
   }
@@ -680,9 +676,8 @@ Panel {
     text: root.icon
     onPressed: function(b) {
       if (b === Qt.RightButton) { root.toggleBluetooth("right-click"); return }
-      // Adapter gone = Bluetooth off. A left click never powers it back on:
-      // that is the right click's job (or the switch once the panel is back).
-      if (!root.adapter) { if (root.opened) root.close(); return }
+      // Left click only ever opens or closes the panel; while Bluetooth is off
+      // the panel shows "Turned Off" and its switch turns it back on.
       root.toggle()
     }
   }
@@ -740,7 +735,6 @@ Panel {
           // header's only cursor target.
           ToggleSwitch {
             id: powerSwitch
-            visible: !!root.adapter
             checked: !!root.adapter && root.adapter.enabled
             hasCursor: root.headerHasCursor
             foreground: root.bar.foreground
@@ -895,8 +889,7 @@ Panel {
         Text {
           textFormat: Text.PlainText
           visible: root.connectedDevices.length === 0 && root.scrollRows.length === 0
-          text: !root.adapter ? "No Bluetooth adapter"
-              : !root.adapter.enabled ? "Turn Bluetooth on to scan"
+          text: (!root.adapter || !root.adapter.enabled) ? "Turn Bluetooth on to scan"
               : "Scanning for devices…"
           color: Qt.darker(root.bar.foreground, 1.5)
           font.family: root.bar.fontFamily
