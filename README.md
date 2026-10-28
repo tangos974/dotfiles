@@ -23,7 +23,8 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | `hypr/`            | `~/.config/hypr/`, `~/.local/bin/`   | Hyprland Lua config (see [Hyprland](#hyprland)) plus the small scripts its keybinds call |
 | `mullvad-default/` | (linked manually into Mullvad profiles) | `user.js` + `userChrome.css` for non-WebApps profiles                    |
 | `mullvad-webapp/`  | (linked manually into Mullvad WebApps profile) | `user.js` + `userChrome.css` for the dedicated WebApps profile     |
-| `omarchy/`         | `~/.config/omarchy/`                 | Omarchy branding (screensaver art)                                          |
+| `fastfetch/`       | `~/.config/fastfetch/`               | Omarchy's fastfetch config with the logo printed raw (colour art)           |
+| `omarchy/`         | `~/.config/omarchy/`                 | Omarchy branding (screensaver + About art) and the shell plugins            |
 | `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides that shadow upstream commands: `omarchy-launch-webapp` (web apps in the Mullvad WebApps profile) and `nwg-displays` (see [Hyprland](#hyprland)). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
 | `systemd-user/`    | `~/.config/systemd/user/`            | Slice drop-ins for UI CPU priority                                          |
 | `uwsm/`            | `~/.config/uwsm/`                    | uwsm session env (default browser, editor, terminal)                        |
@@ -72,7 +73,7 @@ Omarchy 4 ("Quattro") configures Hyprland in Lua and ships its own shell (bar, l
 
 Scripts the keybinds call live in `hypr/.local/bin/`: `mic-all.py` mutes every PipeWire capture source (upstream only mutes the default one), `keyboard-layout-cycle.sh` steps the xkb layout and mirrors it into fcitx5, `share-picker-cached` is the screen-share picker from `xdph.conf`.
 
-The screensaver keeps omarchy's mechanism (tte effects in a fullscreen terminal per monitor); only the art changes — `omarchy/.config/omarchy/branding/screensaver.txt` stows a pixel wave over the default omarchy logo.
+Branding lives in `omarchy/.config/omarchy/branding/` (stowed): `screensaver.txt` is a pixel wave the screensaver animates with tte effects in a fullscreen terminal per monitor, and `about.txt` is Hokusai's Great Wave as 24-bit colour half-block art for the About screen and fastfetch, rendered by `bin/render-halfblock-art.py` from the public-domain print (54 columns). Because the art is ANSI, the `fastfetch/` package overrides Omarchy's system fastfetch config with one change: the logo is printed raw (`file-raw`). `omarchy branding about reset` would overwrite `about.txt` with the stock icon; re-stow to get the wave back.
 
 ## Shell plugins
 
