@@ -1,0 +1,131 @@
+#!/bin/bash
+
+# Screenshots the pre-Omasnap way: pick a region or window with slurp, grab it
+# with grim, copy + save it at once and notify. Clicking the notification
+# opens the shot in the Satty editor for annotating.
+# This is Omarchy 3's omarchy-cmd-screenshot, kept as an override so it shadows
+# the packaged omarchy-capture-screenshot (PRINT, SUPER+CTRL+ALT+C, the capture
+# menu) and survives `omarchy update`.
+#
+#   omarchy-capture-screenshot [smart|region|windows|fullscreen] [copy]
+#
+# `copy` skips the editor and the file: clipboard only. Anything this
+# script does not cover (scroll capture) or cannot do because Satty is missing
+# goes to Omarchy's own Omasnap-based command. Packages: bin/install-satty.sh.
+
+stock=/usr/bin/omarchy-capture-screenshot
+
+MODE="${1:-smart}"
+PROCESSING="${2:-edit}"
+
+case "$MODE" in
+smart | region | windows | fullscreen) ;;
+*) exec "$stock" "$@" ;;
+esac
+
+if ! command -v satty >/dev/null || ! command -v grim >/dev/null || ! command -v slurp >/dev/null; then
+  exec "$stock" "$@"
+fi
+
+[[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
+OUTPUT_DIR="${OMARCHY_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$HOME/Pictures}}"
+
+if [[ ! -d $OUTPUT_DIR ]]; then
+  notify-send "Screenshot directory does not exist: $OUTPUT_DIR" -u critical -t 3000
+  exit 1
+fi
+
+# A second press while selecting cancels.
+pkill slurp && exit 0
+
+# wayfreeze holds the screen still while selecting; optional.
+freeze_start() {
+  FREEZE_PID=""
+  if command -v wayfreeze >/dev/null; then
+    wayfreeze &
+    FREEZE_PID=$!
+    sleep .1
+  fi
+}
+
+freeze_stop() {
+  [[ -z $FREEZE_PID ]] || kill "$FREEZE_PID" 2>/dev/null
+}
+
+get_rectangles() {
+  local active_workspace
+  active_workspace=$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .activeWorkspace.id')
+  hyprctl monitors -j | jq -r --arg ws "$active_workspace" '.[] | select(.activeWorkspace.id == ($ws | tonumber)) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"'
+  hyprctl clients -j | jq -r --arg ws "$active_workspace" '.[] | select(.workspace.id == ($ws | tonumber)) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
+}
+
+case "$MODE" in
+region)
+  freeze_start
+  SELECTION=$(slurp 2>/dev/null)
+  freeze_stop
+  ;;
+windows)
+  freeze_start
+  SELECTION=$(get_rectangles | slurp -r 2>/dev/null)
+  freeze_stop
+  ;;
+fullscreen)
+  SELECTION=$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"')
+  ;;
+smart)
+  RECTS=$(get_rectangles)
+  freeze_start
+  SELECTION=$(echo "$RECTS" | slurp 2>/dev/null)
+  freeze_stop
+
+  # A selection under 20 px² is a click, not a drag: take the window or
+  # monitor that was clicked instead of a 2px screenshot.
+  if [[ $SELECTION =~ ^(-?[0-9]+),(-?[0-9]+)[[:space:]]([0-9]+)x([0-9]+)$ ]]; then
+    if (( BASH_REMATCH[3] * BASH_REMATCH[4] < 20 )); then
+      click_x="${BASH_REMATCH[1]}"
+      click_y="${BASH_REMATCH[2]}"
+
+      while IFS= read -r rect; do
+        if [[ $rect =~ ^(-?[0-9]+),(-?[0-9]+)[[:space:]]([0-9]+)x([0-9]+) ]]; then
+          rect_x="${BASH_REMATCH[1]}"
+          rect_y="${BASH_REMATCH[2]}"
+          rect_width="${BASH_REMATCH[3]}"
+          rect_height="${BASH_REMATCH[4]}"
+
+          if (( click_x >= rect_x && click_x < rect_x + rect_width && click_y >= rect_y && click_y < rect_y + rect_height )); then
+            SELECTION="${rect_x},${rect_y} ${rect_width}x${rect_height}"
+            break
+          fi
+        fi
+      done <<<"$RECTS"
+    fi
+  fi
+  ;;
+esac
+
+[[ -n $SELECTION ]] || exit 0
+
+# Every shot lands on the clipboard and announces itself right away. Nothing
+# opens on its own: clicking the notification opens the shot in Satty.
+if [[ $PROCESSING == "copy" ]]; then
+  grim -g "$SELECTION" - | wl-copy --type image/png
+  omarchy-notification-send --transient -t 4000 "Screenshot copied" "On the clipboard (not saved)"
+  exit 0
+fi
+
+FILE="$OUTPUT_DIR/screenshot-$(date +'%Y-%m-%d_%H-%M-%S').png"
+grim -g "$SELECTION" "$FILE" || exit 1
+wl-copy --type image/png <"$FILE"
+
+# In Satty, Enter replaces both the clipboard and the saved file with the
+# annotated version; Escape leaves the plain shot as it is. --exec must come
+# last: it takes the rest of the line as the click command.
+omarchy-notification-send -t 7000 --image "$FILE" \
+  "Screenshot copied" "Saved to ${FILE/#$HOME/\~} · click to edit" \
+  --exec satty --filename "$FILE" \
+  --output-filename "$FILE" \
+  --early-exit \
+  --actions-on-enter save-to-clipboard \
+  --save-after-copy \
+  --copy-command wl-copy

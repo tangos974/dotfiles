@@ -139,7 +139,7 @@ Panel {
   readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
-  readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "Custom"]
+  readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "Quad9", "Custom"]
   property int dnsIndex: 0
   // ["2.4", "5", ...], or empty when there is nothing to choose between.
   // Wi-Fi only: on Ethernet the band of a secondary radio is not what the
@@ -493,7 +493,53 @@ Panel {
 
   Connections {
     target: root
-    function onOpenedChanged() { if (root.opened) root.refreshVpn() }
+    function onOpenedChanged() { if (root.opened) { root.refreshVpn(); root.refreshPrinter() } }
+  }
+
+  // Default CUPS printer, shown as a row under VPN: its state and how many jobs
+  // are queued. Read only when the panel opens (lpstat asks the printer's queue,
+  // so no background polling); the row opens the printer settings.
+  property string printerName: ""
+  property string printerState: ""
+  property int printerJobs: 0
+  readonly property string printerStatus: printerName === "" ? "No printer set up"
+    : printerName + " · " + printerState + (printerJobs > 0 ? " · " + printerJobs + (printerJobs === 1 ? " job" : " jobs") : "")
+
+  function refreshPrinter() {
+    if (!printerProc.running) printerProc.running = true
+  }
+
+  function openPrinters() {
+    root.close()
+    Quickshell.execDetached(["uwsm-app", "--", "system-config-printer"])
+  }
+
+  function openScanner() {
+    root.close()
+    Quickshell.execDetached(["uwsm-app", "--", "simple-scan"])
+  }
+
+  Process {
+    id: printerProc
+    // One line: name|state|jobs. The name is cut down to plain characters since
+    // it ends up in a label.
+    command: ["bash", "-c", "export LC_ALL=C; d=$(timeout 3 lpstat -d 2>/dev/null | sed -n 's/^system default destination: //p'); [ -n \"$d\" ] || exit 0; "
+      + "p=$(timeout 3 lpstat -p \"$d\" 2>/dev/null | head -1); case \"$p\" in *'now printing'*) s=Printing;; *'is idle'*) s=Ready;; *disabled*) s=Paused;; *) s=Unavailable;; esac; "
+      // "idle" is only CUPS's own queue. For a network printer, knock on its
+      // port: away from its network the queue is idle but nothing can print.
+      + "u=$(timeout 3 lpstat -v \"$d\" 2>/dev/null | sed -n 's/^device for [^:]*: //p'); case \"$u\" in ipp://*|ipps://*|http://*|https://*|socket://*|lpd://*) "
+      + "h=${u#*://}; h=${h%%/*}; case \"$u\" in socket://*) dp=9100;; lpd://*) dp=515;; *) dp=631;; esac; case \"$h\" in *:*) dp=${h##*:}; h=${h%:*};; esac; "
+      + "timeout 2 bash -c \"exec 3<>/dev/tcp/$h/$dp\" 2>/dev/null || s=Offline;; esac; "
+      + "j=$(timeout 3 lpstat -o \"$d\" 2>/dev/null | wc -l); printf '%s|%s|%s' \"$(printf %s \"$d\" | tr -cd 'A-Za-z0-9_. -')\" \"$s\" \"$j\""]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parts = String(text || "").trim().split("|")
+        root.printerName = parts.length === 3 ? parts[0].replace(/_/g, " ") : ""
+        root.printerState = parts.length === 3 ? parts[1] : ""
+        root.printerJobs = parts.length === 3 ? (parseInt(parts[2]) || 0) : 0
+      }
+    }
   }
 
   // The share card is its own panel plugin (omarchy.wifiqr) so a replacement
@@ -1486,7 +1532,7 @@ Panel {
           width: parent.width
           spacing: Style.space(6)
 
-          readonly property int count: 4
+          readonly property int count: 5
           readonly property real cellWidth: (width - spacing * (count - 1)) / count
 
           DnsProviderPill {
@@ -1513,9 +1559,19 @@ Panel {
             onClicked: root.setDns(provider)
           }
 
+          // Quad9 is added by the omarchy-dns override in omarchy-bin/
+          // (root half: bin/setup-dns-quad9.sh).
+          DnsProviderPill {
+            provider: "Quad9"
+            index: 3
+            tooltipText: "Set DNS to Quad9 (encrypted)"
+            width: dnsRow.cellWidth
+            onClicked: root.setDns(provider)
+          }
+
           DnsProviderPill {
             provider: "Custom"
-            index: 3
+            index: 4
             tooltipText: "Set custom DNS servers"
             width: dnsRow.cellWidth
             onClicked: root.setDns(provider)
@@ -1612,6 +1668,53 @@ Panel {
         verticalPadding: Style.spacing.controlPaddingY
         bordered: true
         onClicked: root.openVortix()
+      }
+
+      // ---------- Printer (CUPS default) ----------
+      PanelSeparator {
+        foreground: root.bar.foreground
+      }
+
+      PanelSectionHeader {
+        text: "PRINTER"
+        foreground: root.bar.foreground
+        fontFamily: root.bar.fontFamily
+      }
+
+      Row {
+        id: printerRow
+        width: parent.width
+        spacing: Style.space(6)
+
+        Button {
+          width: scanButton.visible ? parent.width - scanButton.width - parent.spacing : parent.width
+          text: "󰐪  " + root.printerStatus
+          fontSize: Style.font.body
+          foreground: root.bar.foreground
+          fontFamily: root.bar.fontFamily
+          horizontalPadding: Style.spacing.sm
+          verticalPadding: Style.spacing.controlPaddingY
+          bordered: true
+          onClicked: root.openPrinters()
+        }
+
+        // The printer is an all-in-one, so its scanner is reachable exactly when
+        // it is: no point opening the scan app at a device that isn't there.
+        Button {
+          id: scanButton
+          visible: root.printerName !== ""
+          enabled: root.printerState !== "Offline"
+          opacity: enabled ? 1 : 0.45
+          text: "󰚪  Scan"
+          tooltipText: enabled ? "Open Document Scanner" : "Printer is offline"
+          fontSize: Style.font.body
+          foreground: root.bar.foreground
+          fontFamily: root.bar.fontFamily
+          horizontalPadding: Style.spacing.controlPaddingX
+          verticalPadding: Style.spacing.controlPaddingY
+          bordered: true
+          onClicked: root.openScanner()
+        }
       }
     }
     }

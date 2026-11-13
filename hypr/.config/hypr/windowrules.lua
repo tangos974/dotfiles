@@ -14,6 +14,9 @@ o.window("nwg-displays", { float = true, size = "1100 720", center = true })
 -- gnome-network-displays (Miracast "cast screen" picker): float like a dialog.
 o.window("org.gnome.NetworkDisplays", { float = true, size = "700 500", center = true })
 
+-- GNOME Calculator floats, like the Omacalc it replaces.
+o.window("org.gnome.Calculator", { float = true })
+
 -- Less aggressive transparency than Omarchy's defaults.
 o.window({ tag = "default-opacity" }, { opacity = "1.0 0.97 override" })
 o.window({ tag = "terminal" }, { opacity = "1.0 0.97 override" })

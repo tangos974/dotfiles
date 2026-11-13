@@ -61,10 +61,13 @@ echo "  -> Hyprland extras (split-monitor-workspaces Lua plugin, hypridle)"
 echo "  -> Terminals (Kitty, Ghostty)"
 "$SCRIPT_DIR/install-kitty.sh"
 "$SCRIPT_DIR/install-ghostty.sh"
+"$SCRIPT_DIR/setup-ssh-term.sh"
 command -v omarchy-default-terminal >/dev/null 2>&1 && omarchy-default-terminal ghostty >/dev/null 2>&1 || true
 
-echo "  -> CLI tools (tree, kubectl/kubectx/k9s, jolt, vortix)"
+echo "  -> CLI tools + small apps (tree, gnome-calculator, satty, kubectl/kubectx/k9s, jolt, vortix)"
 "$SCRIPT_DIR/install-tree.sh"
+"$SCRIPT_DIR/install-gnome-calculator.sh"
+"$SCRIPT_DIR/install-satty.sh"
 "$SCRIPT_DIR/install-kubernetes-tools.sh"
 "$SCRIPT_DIR/install-jolt.sh"
 "$SCRIPT_DIR/install-vortix.sh"
@@ -83,6 +86,10 @@ echo "  -> Keyboard layouts (UK / US / FR via fcitx5)"
 
 echo "  -> Omarchy shell plugins (bar keyboard-layout widget showing GB/US/FR)"
 "$SCRIPT_DIR/setup-omarchy-plugins.sh"
+
+echo "  -> Great Wave branding (login, boot/shutdown, banner, bar and menu icons)"
+"$SCRIPT_DIR/setup-great-wave-branding.sh" ||
+  printf '%s\n' "  Note: rerun setup-great-wave-branding.sh to publish the login/boot art." >&2
 
 echo "  -> User systemd drop-ins (UI CPU priority)"
 # Unfolded: systemd ignores drop-ins behind a symlinked *.d directory.
@@ -111,6 +118,9 @@ echo "  -> sched_ext interactive scheduler (scx_bpfland, anti-stutter)"
 echo "  -> CPU reservation (cpuset: dedicate 1 thread to the compositor)"
 "$SCRIPT_DIR/setup-cpu-reservation.sh"
 
+echo "  -> Quad9 DNS provider (root helper + sudoers rule; does not switch DNS)"
+"$SCRIPT_DIR/setup-dns-quad9.sh"
+
 # ---------------------------------------------------------------------------
 # 3) Webapps + Mullvad profiles
 #    Policies require sudo. Missing profiles are created automatically.
@@ -133,8 +143,10 @@ echo "  -> Mullvad profile configs (Perso, Easier, WebApps)"
 # ---------------------------------------------------------------------------
 
 echo "==> [4/4] Optional cleanup"
-echo "  -> Remove undesired chat/media packages (signal, spotify, 1password)"
+echo "  -> Remove undesired chat/media packages (signal, spotify, 1password, cliamp, gliff, hype, omawrite, omacut, signed, xournalpp, aether, herdr, typora, foot)"
 "$SCRIPT_DIR/remove-chat-and-media-apps.sh"
+echo "  -> Remove undesired web app launchers (Basecamp, Google Contacts, Messages, Photos, HEY, foot, typora, Alacritty)"
+"$SCRIPT_DIR/remove-undesired-webapps.sh"
 
 echo
 echo "Master installation finished."

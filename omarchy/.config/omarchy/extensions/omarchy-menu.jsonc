@@ -1,0 +1,46 @@
+{
+  // Extend the Quickshell Omarchy menu with JSONC.
+  //
+  // IDs are object keys. The parent is inferred from the dotted id, so
+  // "personal.notes" appears under "personal", and "personal" appears on the
+  // root menu. Reuse an existing id to override/extend it.
+  //
+  // Fields:
+  //   icon        Nerd Font glyph shown in the icon column.
+  //   label       Visible row title.
+  //   action      Shell command to run. If omitted, the row is a submenu.
+  //   target      Existing submenu id to open. Use for links/aliases.
+  //   provider    Runtime provider function/command returning JSON rows.
+  //   aliases     alternate `omarchy menu summon <name>` routes; also searchable.
+  //   description Optional subtitle and extra search text.
+  //   when        Shell condition; hide row when it fails.
+  //   checked     Shell condition; append ✓ when it succeeds.
+  //
+  // Examples:
+  // "personal": {"icon":"","label":"Personal"},
+  // "personal.notes": {"icon":"󰎞","label":"Notes","action":"omarchy-launch-editor ~/notes"},
+  // "personal.files": {"icon":"","label":"Files","action":"uwsm-app -- nautilus ~/Documents"},
+  //
+  // Only use provider when a provider_name function or command named "name"
+  // returns JSON rows. Static submenus only need dotted ids.
+  //
+  // Example: replace the default About action by reusing the same id. Existing
+  // fields are kept unless overridden.
+  // "about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
+
+  // The two rows Omarchy draws with its own logo glyph get the wave instead.
+  // An override replaces the whole row (a field left out is reset, not
+  // inherited), so label and action are repeated from Omarchy's own
+  // /usr/share/omarchy/default/omarchy/omarchy-menu.jsonc.
+  "appearance.branding": {"icon":"󰞍","label":"Branding"},
+  "update.omarchy": {"icon":"󰞍","label":"System","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
+
+  // Quad9 DNS (what Mullvad recommends since closing its own public DNS).
+  // omarchy-dns here is the override in omarchy-bin/; root half is installed
+  // by bin/setup-dns-quad9.sh.
+  "setup.network.dns.quad9": {"icon":"󰒘","label":"Quad9","checked":"[[ \"$(omarchy-dns)\" == \"Quad9\" ]]","action":"omarchy-dns Quad9"},
+
+  // Herdr is uninstalled (bin/remove-chat-and-media-apps.sh): hide its
+  // Learn > Keybindings row unless the command exists.
+  "learn.herdr-keybindings": {"icon":"\uf120","label":"Herdr","action":"omarchy-menu-herdr-keybindings","when":"command -v herdr"},
+}

@@ -24,3 +24,9 @@ user_pref("browser.cache.memory.enable", true);
 user_pref("network.prefetch-next", false);
 user_pref("browser.sessionhistory.max_total_viewers", 0);
 user_pref("browser.sessionstore.max_tabs_undo", 5);
+
+/* Encrypted DNS: this profile had Mullvad's ad-blocking DoH picked by hand
+   (adblock.dns.mullvad.net), which Mullvad is shutting down in favour of Quad9.
+   Pin the browser's own new default so the stale choice in prefs.js is replaced
+   at every start. Quad9 has no ad-blocking resolver; uBlock Origin covers that. */
+user_pref("network.trr.uri", "https://doh-mullvad.quad9.net/dns-query");

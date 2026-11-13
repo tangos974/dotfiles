@@ -7,6 +7,17 @@ packages=(
   spotify
   1password
   1password-beta
+  cliamp
+  gliff
+  hype
+  omawrite
+  omacut
+  signed
+  xournalpp
+  aether
+  herdr
+  typora
+  foot
 )
 
 to_remove=()

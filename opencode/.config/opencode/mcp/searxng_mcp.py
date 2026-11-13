@@ -52,7 +52,10 @@ def do_search(query, count=8):
     qs = urllib.parse.urlencode({"q": query, "format": "json"})
     url = f"{SEARXNG_URL}/search?{qs}"
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
+    # 90 s: since 2026-11-06 SearXNG fans out to Camoufox-backed engines that run
+    # one browser navigation each (~2-6 s, serialized on one browser), and with
+    # SEARXNG_MAX_CONCURRENCY=1 a batch of searches queues behind one another.
+    with urllib.request.urlopen(req, timeout=90) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     blocks = []
@@ -66,6 +69,24 @@ def do_search(query, count=8):
     results = (data.get("results") or [])[:count]
     for i, r in enumerate(results, 1):
         blocks.append(f"{i}. {r.get('title')}\n   {r.get('url')}\n   {(r.get('content') or '').strip()}")
+
+    # SearXNG reports engines it skipped this query (rate-limited / CAPTCHA /
+    # suspended after a burst). Surface it so the model can tell "the web has
+    # nothing" from "the egress IP is being throttled" and back off instead of
+    # rephrasing and re-firing, which is what snowballs a suspension.
+    down = []
+    for item in data.get("unresponsive_engines") or []:
+        if isinstance(item, (list, tuple)) and item:
+            down.append(f"{item[0]} ({item[1]})" if len(item) > 1 and item[1] else str(item[0]))
+        elif item:
+            down.append(str(item))
+    if down:
+        note = "ENGINES DOWN (rate-limited/suspended, not a search miss): " + ", ".join(down)
+        if not blocks:
+            return (f"No results for \"{query}\" — but these engines did not answer:\n"
+                    f"{note}\nLikely throttling of the egress IP; wait a few minutes and "
+                    f"avoid firing many searches at once rather than rephrasing now.")
+        blocks.append(note)
 
     if not blocks:
         return f'No results for "{query}".'

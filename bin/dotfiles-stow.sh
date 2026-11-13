@@ -39,6 +39,9 @@ backup_stow_file_conflicts() {
 
       [ -e "$target" ] || exit 0
       [ -L "$target" ] && exit 0
+      # Reached through an already-stowed directory symlink (omarchy plugins/),
+      # the target IS the package file: moving it would empty the repo.
+      [ "$target" -ef "$src" ] && exit 0
 
       mkdir -p "$(dirname "$backup")"
 

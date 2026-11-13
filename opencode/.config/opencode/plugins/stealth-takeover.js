@@ -1,15 +1,33 @@
 // Auto-open the VNC window when the stealth MCP hands the live browser to a
 // human (stealth_request_control), and close it on stealth_release_control.
 //
+// OpenCode v2 plugin API (@opencode/plugin): default-export Plugin.define({ id,
+// setup }), hooks register on ctx.tool.hook("execute.after"). MCP tools keep the
+// v1 naming <server>_<tool>, so the names below are unchanged.
+//
 // The hook only ever runs the fixed script below — nothing from the MCP tool
 // output is interpolated into a shell command, so untrusted remote/web content
 // in the tool result cannot inject anything.
 
+import { Plugin } from "@opencode/plugin"
+import { execFile } from "node:child_process"
+
 const SCRIPT = "/home/tang/dotfiles/bin/stealth-vnc.sh"
 const SERVICE = "stealth-takeover"
 
-// The tool.execute.after output shape for MCP tools is { content, isError },
-// not { output: string } — dig through whatever is there for a log snippet.
+const log = (level, message) => (level === "error" ? console.error : console.log)(`[${SERVICE}] ${message}`)
+
+// Run the fixed script with one fixed argument; resolve to the exit code.
+const run = (arg) =>
+	new Promise((resolve) => {
+		execFile(SCRIPT, [arg], { timeout: 30_000 }, (err) => {
+			if (!err) return resolve(0)
+			resolve(typeof err.code === "number" ? err.code : 1)
+		})
+	})
+
+// Tool results are { output?, title?, metadata? }; dig out a log snippet from
+// whatever shape is there (MCP output may be text or structured content).
 const dig = (v) => {
 	if (v == null) return ""
 	if (typeof v === "string") return v
@@ -21,44 +39,37 @@ const dig = (v) => {
 	return String(v)
 }
 
-const snippet = (output) => dig([output?.output, output?.content, output?.metadata].flat()).replace(/\s+/g, " ").trim()
+const snippet = (event) =>
+	dig(event.status === "completed" ? [event.result?.output, event.result?.metadata] : [event.error?.message])
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, 200)
 
-export const StealthTakeover = async ({ $, client }) => {
-	const log = (message, level = "info", extra) => {
-		try {
-			client?.app?.log?.({ body: { service: SERVICE, level, message, ...(extra ? { extra } : {}) } })
-		} catch {}
-	}
+export default Plugin.define({
+	id: "stealth.takeover",
+	async setup(ctx) {
+		log("info", "plugin loaded")
 
-	log("plugin loaded")
-
-	return {
-		"tool.execute.after": async (input, output) => {
-			const name = input?.tool ?? ""
+		await ctx.tool.hook("execute.after", async (event) => {
+			const name = event.tool ?? ""
 			if (!name.startsWith("stealth_")) return
 
-			const text = snippet(output)
-			log(`hook fired tool=${name} isError=${!!output?.isError}`, "info", { text: text.slice(0, 200) })
+			const failed = event.status === "error"
+			log("info", `hook fired tool=${name} status=${event.status} ${snippet(event)}`)
 
 			if (name === "stealth_request_control") {
-				if (output?.isError) {
-					log("request_control failed; not opening window", "warn")
+				if (failed) {
+					log("info", "request_control failed; not opening window")
 					return
 				}
-				const res = await $`${SCRIPT} open`.quiet()
-				log(
-					res.exitCode === 0 ? "vnc window opened" : `vnc open failed (exit ${res.exitCode})`,
-					res.exitCode === 0 ? "info" : "error",
-				)
+				const code = await run("open")
+				log(code === 0 ? "info" : "error", code === 0 ? "vnc window opened" : `vnc open failed (exit ${code})`)
 			}
 
 			if (name === "stealth_release_control") {
-				const res = await $`${SCRIPT} close`.quiet()
-				log(
-					res.exitCode === 0 ? "vnc window closed" : `vnc close failed (exit ${res.exitCode})`,
-					res.exitCode === 0 ? "info" : "error",
-				)
+				const code = await run("close")
+				log(code === 0 ? "info" : "error", code === 0 ? "vnc window closed" : `vnc close failed (exit ${code})`)
 			}
-		},
-	}
-}
+		})
+	},
+})

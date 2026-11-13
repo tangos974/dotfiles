@@ -1,0 +1,21 @@
+#!/bin/bash
+
+# Open Yahoo Mail as a web app, translating mailto: links into a compose page.
+# Exec target of the "Yahoo Mail" launcher (bin/install-yahoo-mail-webapp.sh),
+# which is the default x-scheme-handler/mailto handler.
+
+url="${1:-}"
+web_url="https://mail.yahoo.com/"
+
+# mailto:someone@example.com?subject=Hi&body=...  ->  compose page with the
+# same fields. Yahoo wants the bare address in to=, never the mailto: prefix;
+# the mailto query (subject, body, cc, bcc) uses the names Yahoo expects.
+if [[ ${url,,} == mailto:* ]]; then
+  rest="${url:7}"
+  to="${rest%%\?*}"
+  query=""
+  [[ $rest == *\?* ]] && query="${rest#*\?}"
+  web_url="https://compose.mail.yahoo.com/?to=${to}${query:+&$query}"
+fi
+
+exec omarchy-launch-webapp "$web_url"

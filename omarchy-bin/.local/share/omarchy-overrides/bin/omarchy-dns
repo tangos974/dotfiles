@@ -1,0 +1,39 @@
+#!/bin/bash
+
+# Thin override of Omarchy's omarchy-dns that adds one provider, "Quad9".
+# Everything else is passed straight to the packaged command, so upstream
+# changes to DHCP / Cloudflare / Google / Custom keep flowing through.
+#
+#   omarchy-dns          -> prints Quad9 when it is active, else upstream's answer
+#   omarchy-dns Quad9    -> switches to Quad9 (root helper from bin/setup-dns-quad9.sh)
+
+stock=/usr/bin/omarchy-dns
+helper=/usr/local/bin/omarchy-dns-quad9
+nm_conf=/etc/NetworkManager/conf.d/20-omarchy-dns.conf
+
+case "${1:-}" in
+Quad9 | quad9)
+  if [[ ! -x $helper ]]; then
+    echo "Quad9 DNS is not installed. Run ~/dotfiles/bin/setup-dns-quad9.sh first." >&2
+    exit 1
+  fi
+  if (( EUID == 0 )); then
+    exec "$helper"
+  elif [[ -t 0 ]] || sudo -n -l "$helper" &>/dev/null; then
+    exec sudo "$helper"
+  else
+    exec pkexec "$helper"
+  fi
+  ;;
+"")
+  provider=$("$stock") || exit
+  # Upstream reports Quad9's addresses as "Custom".
+  if [[ $provider == Custom ]] && grep -qs '^servers=9\.9\.9\.9,' "$nm_conf"; then
+    provider=Quad9
+  fi
+  echo "$provider"
+  ;;
+*)
+  exec "$stock" "$@"
+  ;;
+esac

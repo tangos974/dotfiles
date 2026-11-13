@@ -8,12 +8,25 @@ local function rebind(keys, description, dispatcher, options)
   o.bind(keys, description, dispatcher, options)
 end
 
-rebind("SUPER + SHIFT + W", "Typora", { launch = "typora --enable-wayland-ime" })
 rebind("SUPER + SHIFT + C", "Cursor", { launch = "cursor" })
 rebind("SUPER + SHIFT + G", "GitHub", { webapp = "https://github.com/" })
 rebind("SUPER + SHIFT + M", "Music", { webapp = "https://www.deezer.com/" })
 rebind("SUPER + SHIFT + E", "Email", { webapp = "https://mail.yahoo.com/" })
+rebind("SUPER + SHIFT + ALT + E", "New email", { webapp = "https://compose.mail.yahoo.com/" })
 rebind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian -disable-gpu --enable-wayland-ime", focus = "^obsidian$" })
+-- GNOME Calculator instead of Omacalc (bin/install-gnome-calculator.sh).
+rebind("SUPER + SHIFT + Q", "Calculator", "gnome-calculator")
+rebind("XF86Calculator", "Calculator", "gnome-calculator")
+
+-- cliamp is uninstalled (bin/remove-chat-and-media-apps.sh); drop its dead key.
+hl.unbind("SUPER + SHIFT + ALT + M")
+
+-- Herdr is uninstalled too: drop its terminal and keybindings-help keys.
+hl.unbind("SUPER + CTRL + RETURN")
+hl.unbind("SUPER + CTRL + K")
+
+-- Omawrite and Typora are both uninstalled: nothing left for this key.
+hl.unbind("SUPER + SHIFT + W")
 
 -- Extra application bindings.
 o.bind("SUPER + ALT + A", "Claude", { webapp = "https://claude.ai/" })

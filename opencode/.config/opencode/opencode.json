@@ -33,13 +33,22 @@
         "/home/tang/.config/opencode/mcp/searxng_mcp.py"
       ],
       "environment": {
-        "SEARXNG_URL": "http://192.168.20.31:8888"
+        "SEARXNG_URL": "http://192.168.20.31:8888",
+        "SEARXNG_MAX_CONCURRENCY": "1"
       },
       "enabled": true
     },
     "stealth": {
       "type": "remote",
       "url": "http://192.168.20.34:7717/mcp",
+      "enabled": true
+    },
+    "rea": {
+      "type": "local",
+      "command": [
+        "/home/tang/.local/share/mise/installs/node/lts/bin/rea",
+        "--mcp"
+      ],
       "enabled": true
     }
   },

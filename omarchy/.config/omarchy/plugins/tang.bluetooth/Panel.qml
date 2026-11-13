@@ -28,8 +28,33 @@ Panel {
   // A power-on runs detached and the adapter only returns a few seconds later;
   // powerOnPending stops every click in that window from spawning one more.
   property bool powerOnPending: false
-  onAdapterChanged: if (adapter) { powerOnPending = false; powerOnPendingReset.stop() }
+  onAdapterChanged: if (adapter) { powerOnPending = false; powerOnPendingReset.stop(); powerAuditDelay.restart() }
   Timer { id: powerOnPendingReset; interval: 8000; onTriggered: root.powerOnPending = false }
+
+  // quickshell fills a new adapter from BlueZ's InterfacesAdded payload and only
+  // then subscribes to its PropertiesChanged, so whatever BlueZ emits in between
+  // is lost for the life of the object — and BlueZ powers a fresh adapter up
+  // about 20 ms after adding it. An idle shell wins that race; one re-laying out
+  // three bars after a resume from hibernate does not, and the adapter then reads
+  // off until the next shell restart (2026-10-29 10:12 and 2026-10-30 09:18: the
+  // switch showed off and every click ran a no-op `rfkill unblock`). So once an
+  // adapter shows up, give BlueZ time to finish powering it, ask it directly, and
+  // write the answer back when quickshell disagrees: the write updates
+  // quickshell's copy and re-sends BlueZ a Powered it already holds.
+  //
+  // One direction only: `is-on` also exits 1 when bluetoothctl times out, and
+  // writing false on that would really power the adapter off.
+  Process {
+    id: powerAudit
+    command: ["omarchy-bluetooth-power", "is-on"]
+    onExited: function(exitCode) {
+      if (exitCode !== 0 || !root.adapter || root.adapter.enabled) return
+      console.log("tang.bluetooth: BlueZ reports powered but adapter.enabled is false; resyncing")
+      root.adapter.enabled = true
+    }
+  }
+  Timer { id: powerAuditDelay; interval: 5000; onTriggered: powerAudit.running = true }
+  Component.onCompleted: if (adapter) powerAuditDelay.restart()
 
   // True while this instance owes BlueZ a StopDiscovery: set when it starts
   // discovery (or opens onto a session already running) and cleared once
@@ -417,6 +442,9 @@ Panel {
 
   onOpenedChanged: {
     if (opened) {
+      // A cheap re-check at every open, for a stale adapter the delayed audit
+      // above ran too early for.
+      if (adapter !== null) powerAudit.running = true
       // Adopt a discovery session that is already running — a popout handoff
       // from another monitor, or one leaked by an instance that could not
       // finish its own stop — so this close settles it either way.
@@ -656,6 +684,9 @@ Panel {
     }
     console.log("tang.bluetooth: power " + (adapter.enabled ? "off" : "on") + " (" + reason + ")")
     Quickshell.execDetached(["omarchy-bluetooth-power", adapter.enabled ? "off" : "on"])
+    // When quickshell alone thinks the adapter is off, that "on" is a no-op at
+    // rfkill and nothing would ever move the switch; the audit does.
+    if (!adapter.enabled) powerAuditDelay.restart()
   }
 
   IpcHandler {

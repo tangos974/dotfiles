@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# Shadows Omarchy's omarchy-show-logo (the banner above every "presentation"
+# terminal: updates, installs, refreshes) to print the Great Wave instead of the
+# Omarchy wordmark. Falls back to upstream if the art is missing.
+
+art="$HOME/.config/omarchy/branding/logo.txt"
+
+if [[ ! -r $art ]]; then
+  exec "${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-show-logo"
+fi
+
+clear
+# Wrapped art is noise, so a terminal narrower than the art gets no banner.
+width=$(sed 's/\x1b\[[0-9;]*m//g' "$art" | wc -L)
+if (( $(tput cols 2>/dev/null || echo 80) >= width )); then
+  echo
+  cat "$art"
+  echo
+fi

@@ -3,6 +3,12 @@
 -- Omarchy's bootstrap keeps path setup out of this user config.
 dofile((os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/default/hypr/bootstrap.lua")
 
+-- Ten global workspaces instead of Omarchy's per-monitor ones: answer the
+-- defaults' require of their workspace module with hypr/global_workspaces.lua.
+package.preload["default.hypr.monitor-workspaces"] = function()
+  return require("hypr.global_workspaces")
+end
+
 -- Load Omarchy defaults.
 require("default.hypr.omarchy")
 

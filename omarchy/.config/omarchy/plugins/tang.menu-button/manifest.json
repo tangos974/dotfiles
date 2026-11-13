@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "tang.menu-button",
+  "name": "Menu button (wave)",
+  "version": "1.0.0",
+  "author": "tang",
+  "description": "Opens the Omarchy menu from a wave glyph instead of the Omarchy logo",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Menu button (wave)",
+    "description": "Launches the Omarchy menu",
+    "category": "Compositor",
+    "allowMultiple": false
+  }
+}

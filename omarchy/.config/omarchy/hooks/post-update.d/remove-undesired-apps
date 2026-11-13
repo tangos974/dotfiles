@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# Omarchy updates bring back things removed on purpose: a migration can
+# `omarchy-pkg-add` a new default package (cliamp, gliff, hype all arrived that
+# way) or run omarchy-refresh-applications, which re-copies every bundled web
+# app launcher (Basecamp, HEY, ...). Nothing in pacman can veto an explicit
+# install, so instead this runs at the end of every `omarchy update` and takes
+# them out again. The lists live in the two scripts below; both are no-ops
+# when there is nothing to remove.
+#
+# sudo is already authorized at this point of the update, so pacman does not
+# prompt.
+
+bin_dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../../../bin
+status=0
+
+"$bin_dir/remove-undesired-webapps.sh" || status=1
+"$bin_dir/remove-chat-and-media-apps.sh" || status=1
+
+exit "$status"
