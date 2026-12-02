@@ -15,6 +15,13 @@
 
 stock=/usr/bin/omarchy-capture-screenshot
 
+# Shots go to Pictures/Screenshots unless OMARCHY_SCREENSHOT_DIR says otherwise
+# (uwsm/default sets it for the whole session). Exported so the Omasnap
+# fallback below saves to the same place.
+[[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
+OUTPUT_DIR="${OMARCHY_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots}"
+export OMARCHY_SCREENSHOT_DIR="$OUTPUT_DIR"
+
 MODE="${1:-smart}"
 PROCESSING="${2:-edit}"
 
@@ -27,11 +34,8 @@ if ! command -v satty >/dev/null || ! command -v grim >/dev/null || ! command -v
   exec "$stock" "$@"
 fi
 
-[[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
-OUTPUT_DIR="${OMARCHY_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$HOME/Pictures}}"
-
-if [[ ! -d $OUTPUT_DIR ]]; then
-  notify-send "Screenshot directory does not exist: $OUTPUT_DIR" -u critical -t 3000
+if ! mkdir -p "$OUTPUT_DIR"; then
+  notify-send "Cannot create screenshot directory: $OUTPUT_DIR" -u critical -t 3000
   exit 1
 fi
 
