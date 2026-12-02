@@ -1,0 +1,74 @@
+#!/bin/bash
+# Locks the Omarchy bar against widget drags by patching one line of the
+# packaged bar. Installed root-owned to /usr/local/bin by
+# setup-omarchy-bar-lock.sh and re-run by a pacman hook after every omarchy
+# upgrade, since an upgrade puts the stock file back.
+#
+# Why: since Omarchy 4.5 a left press that slips ~4px starts a widget drag, and
+# letting go ~48px off the bar deletes the widget from shell.json. There is no
+# setting to turn that off (upstream PRs #10238, #15623, #19423 are open).
+# Rearranging still works through `omarchy bar move` / `omarchy bar put`.
+#
+#   omarchy-bar-lock            apply the lock (default)
+#   omarchy-bar-lock --revert   put the stock line back
+#   omarchy-bar-lock --status   say whether the lock is in place
+#
+# Never fails the pacman transaction: when the line can't be found it says so
+# and exits 0.
+
+BAR_QML="${OMARCHY_BAR_QML:-/usr/share/omarchy/shell/plugins/bar/Bar.qml}"
+MARK='/* tang bar lock */ false && '
+STOCK='readonly property bool canReorder: root.shell'
+LOCKED="readonly property bool canReorder: ${MARK}root.shell"
+
+say() { echo "omarchy-bar-lock: $*"; }
+
+[ -f "$BAR_QML" ] || { say "$BAR_QML not found, nothing to do"; exit 0; }
+
+is_locked() { grep -qF "$LOCKED" "$BAR_QML"; }
+has_stock() { grep -qF "$STOCK" "$BAR_QML"; }
+
+# Replace one fixed string by another, on the one line that holds it.
+swap() {
+  local from="$1" to="$2" tmp
+  tmp="$(mktemp "${BAR_QML}.XXXXXX")" || return 1
+  if FROM="$from" TO="$to" awk '
+      BEGIN { from = ENVIRON["FROM"]; to = ENVIRON["TO"] }
+      { i = index($0, from)
+        if (i) $0 = substr($0, 1, i - 1) to substr($0, i + length(from))
+        print }' "$BAR_QML" > "$tmp" \
+    && chmod --reference="$BAR_QML" "$tmp" && mv "$tmp" "$BAR_QML"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
+case "${1:-}" in
+  --status)
+    if is_locked; then say "locked"; elif has_stock; then say "not locked"; else say "unknown (line not found)"; fi
+    ;;
+  --revert)
+    if is_locked; then
+      swap "$LOCKED" "$STOCK" && say "lock removed" || say "could not write $BAR_QML"
+    else
+      say "not locked, nothing to revert"
+    fi
+    ;;
+  "")
+    if is_locked; then
+      say "already locked"
+    elif grep -qE 'canReorder: .*root\.locked' "$BAR_QML"; then
+      say "this Omarchy has its own bar lock; use that and remove this hook (setup-omarchy-bar-lock.sh --uninstall)"
+    elif has_stock; then
+      swap "$STOCK" "$LOCKED" && say "bar locked against widget drags" || say "could not write $BAR_QML"
+    else
+      say "canReorder line not found in $BAR_QML; the bar changed, lock NOT applied"
+    fi
+    ;;
+  *)
+    say "usage: omarchy-bar-lock [--revert|--status]"
+    ;;
+esac
+
+exit 0
