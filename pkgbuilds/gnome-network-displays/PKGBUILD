@@ -1,0 +1,73 @@
+# Local rebuild of the AUR package (maintainer: Mark Wagie) plus one unmerged
+# upstream fix. Drop this directory once a release contains merge request 271.
+#
+# Why: on 0.99.0 the app segfaults the moment a Miracast receiver sends PLAY,
+# because the RTSP worker thread updates the GTK window directly.
+#   issue: https://gitlab.gnome.org/GNOME/gnome-network-displays/-/work_items/512
+#   fix:   https://gitlab.gnome.org/GNOME/gnome-network-displays/-/merge_requests/271
+#
+# pkgrel is 1.1 so it sorts above the AUR's 0.99.0-1 (yay leaves it alone) and
+# below any real new release (which then replaces it).
+pkgname=gnome-network-displays
+pkgver=0.99.0
+pkgrel=1.1
+pkgdesc="Screencasting for GNOME. Supports the Miracast and Chromecast protocols."
+arch=('x86_64')
+url="https://gitlab.gnome.org/GNOME/gnome-network-displays"
+license=('GPL-3.0-or-later')
+depends=(
+  'avahi'
+  'dnsmasq'
+  'gst-plugin-pipewire'
+  'gst-plugins-bad'
+  'gst-plugins-good'
+  'gst-plugins-ugly'
+  'gst-rtsp-server'
+  'gstreamer'
+  'gtk4'
+  'json-glib'
+  'libadwaita'
+  'libnm'
+  'libportal'
+  'libportal-gtk4'
+  'libpulse'
+  'libsoup3'
+  'networkmanager'
+  'protobuf-c'
+  'xdg-desktop-portal'
+)
+makedepends=(
+  'git'
+  'glib2-devel'
+  'meson'
+)
+optdepends=('gstreamer-vaapi')
+source=("$url/-/archive/$pkgver/$pkgname-$pkgver.tar.gz"
+        'wfd-dispatch-client-state-on-main-context.patch')
+sha256sums=('b6314d25be7589c621b106c1712b00277c9b4d01d4796a78e987f10c0c1d1400'
+            '07f98e7b1987eae1db9c44f875faf89fea4822ee8b715ce91552ac3c502b68eb')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+
+  # Remove hardcoded libexec path
+  sed -i 's/libexec/lib/g' src/nd-systemd-helpers.c src/meson.build
+
+  # The patch is the merge request verbatim; its translation-template hunk is
+  # against master and does not apply to the 0.99.0 tarball, so skip po/.
+  git apply --exclude='po/*' "$srcdir/wfd-dispatch-client-state-on-main-context.patch"
+}
+
+build() {
+  arch-meson "$pkgname-$pkgver" build
+  meson compile -C build
+}
+
+check() {
+  # No --no-rebuild: the patch's two test programs are only built on demand.
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --no-rebuild --destdir "$pkgdir"
+}

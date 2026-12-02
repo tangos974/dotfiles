@@ -1,0 +1,851 @@
+From 4ca98a6ddfafcf428c123a4c33767f957b4235d2 Mon Sep 17 00:00:00 2001
+From: Steve Sharpe <8437963+WikiSteve@users.noreply.github.com>
+Date: Mon, 2 Nov 2026 15:39:57 -0400
+Subject: [PATCH 1/3] Dispatch Miracast client state changes on the main
+ context
+
+---
+ src/meson.build                |  20 +++-
+ src/nd-client-event.c          |  55 ++++++++++
+ src/nd-client-event.h          |  19 ++++
+ src/nd-wfd-mice-sink.c         |  35 ++++--
+ src/nd-wfd-p2p-sink.c          |  35 ++++--
+ tests/test-client-event.c      | 163 ++++++++++++++++++++++++++++
+ tests/test-mice-client-event.c | 187 +++++++++++++++++++++++++++++++++
+ 7 files changed, 501 insertions(+), 13 deletions(-)
+ create mode 100644 src/nd-client-event.c
+ create mode 100644 src/nd-client-event.h
+ create mode 100644 tests/test-client-event.c
+ create mode 100644 tests/test-mice-client-event.c
+
+diff --git a/src/meson.build b/src/meson.build
+index 92881ccb..0f614e98 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -5,6 +5,7 @@ subdir('cc')
+ gnome_nd_common_sources = [
+   'nd-firewalld.c',
+   'nd-sink.c',
++  'nd-client-event.c',
+   'nd-provider.c',
+   'nd-meta-sink.c',
+   'nd-meta-provider.c',
+@@ -38,10 +39,11 @@ endif
+ 
+ enum_headers = files('nd-sink.h')
+ 
+-gnome_nd_common_sources += gnome.mkenums_simple(
++enum_sources = gnome.mkenums_simple(
+   'nd-enum-types',
+   sources: enum_headers,
+ )
++gnome_nd_common_sources += enum_sources
+ 
+ gnome_nd_common_deps = [
+   dependency('gio-2.0', version: '>= 2.50'),
+@@ -70,6 +72,22 @@ endif
+ gnome_nd_common_deps += wfd_server_deps
+ gnome_nd_common_deps += cc_deps
+ 
++client_event_test = executable('test-client-event',
++  '../tests/test-client-event.c', 'nd-client-event.c',
++  include_directories: include_directories('.'),
++  dependencies: dependency('gobject-2.0'),
++)
++test('client-event', client_event_test)
++
++mice_client_event_test = executable('test-mice-client-event',
++  '../tests/test-mice-client-event.c', 'nd-sink.c', 'nd-client-event.c',
++  enum_sources,
++  include_directories: include_directories('.'),
++  dependencies: gnome_nd_common_deps,
++  link_with: wfd_server,
++)
++test('mice-client-event', mice_client_event_test)
++
+ # Daemon sources and dependencies
+ gnome_nd_daemon_sources = [
+   'daemon/main.c',
+diff --git a/src/nd-client-event.c b/src/nd-client-event.c
+new file mode 100644
+index 00000000..8e8923a4
+--- /dev/null
++++ b/src/nd-client-event.c
+@@ -0,0 +1,55 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++
++#include "nd-client-event.h"
++
++typedef struct
++{
++  GObject *owner;
++  GObject *client;
++  NdClientEventFunc callback;
++} ClientEvent;
++
++static void
++client_event_free (gpointer data)
++{
++  ClientEvent *event = data;
++
++  g_object_unref (event->client);
++  g_object_unref (event->owner);
++  g_free (event);
++}
++
++static gboolean
++client_event_dispatch (gpointer data)
++{
++  ClientEvent *event = data;
++
++  event->callback (event->owner, event->client);
++  return G_SOURCE_REMOVE;
++}
++
++guint
++nd_client_event_queue (GMainContext      *context,
++                       GObject           *owner,
++                       GObject           *client,
++                       NdClientEventFunc  callback)
++{
++  g_autoptr(GSource) source = NULL;
++  ClientEvent *event;
++
++  g_return_val_if_fail (G_IS_OBJECT (owner), 0);
++  g_return_val_if_fail (G_IS_OBJECT (client), 0);
++  g_return_val_if_fail (callback != NULL, 0);
++
++  event = g_new (ClientEvent, 1);
++  event->owner = g_object_ref (owner);
++  event->client = g_object_ref (client);
++  event->callback = callback;
++
++  /* RTSP emits PLAY while holding its media lock. Never invoke inline or
++   * wait for the owning context from that callback. */
++  source = g_idle_source_new ();
++  g_source_set_priority (source, G_PRIORITY_DEFAULT);
++  g_source_set_callback (source, client_event_dispatch, event, client_event_free);
++  return g_source_attach (source, context);
++}
+diff --git a/src/nd-client-event.h b/src/nd-client-event.h
+new file mode 100644
+index 00000000..920c5b09
+--- /dev/null
++++ b/src/nd-client-event.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++
++#pragma once
++
++#include <glib-object.h>
++
++G_BEGIN_DECLS
++
++typedef void (*NdClientEventFunc) (GObject *owner, GObject *client);
++
++/* Always queue, even when the caller owns context. NULL selects the default
++ * main context. Both objects remain alive until dispatch or source removal.
++ * The callback must reject events from a canceled or replaced client. */
++guint nd_client_event_queue (GMainContext      *context,
++                             GObject           *owner,
++                             GObject           *client,
++                             NdClientEventFunc  callback);
++
++G_END_DECLS
+diff --git a/src/nd-wfd-mice-sink.c b/src/nd-wfd-mice-sink.c
+index 81eadf9d..cf07f62b 100644
+--- a/src/nd-wfd-mice-sink.c
++++ b/src/nd-wfd-mice-sink.c
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "gnome-network-displays-config.h"
++#include "nd-client-event.h"
+ #include "nd-enum-types.h"
+ #include "nd-uri-helpers.h"
+ #include "nd-wfd-mice-sink.h"
+@@ -30,6 +31,7 @@ struct _NdWFDMiceSink
+   NdSinkState        state;
+ 
+   GCancellable      *cancellable;
++  GMainContext      *main_context;
+ 
+   GtkStringList     *missing_video_codec;
+   GtkStringList     *missing_audio_codec;
+@@ -251,6 +253,7 @@ nd_wfd_mice_sink_finalize (GObject *object)
+   g_clear_object (&sink->missing_video_codec);
+   g_clear_object (&sink->missing_audio_codec);
+   g_clear_pointer (&sink->missing_firewall_zone, g_free);
++  g_main_context_unref (sink->main_context);
+ 
+   G_OBJECT_CLASS (nd_wfd_mice_sink_parent_class)->finalize (object);
+ }
+@@ -312,6 +315,8 @@ nd_wfd_mice_sink_init (NdWFDMiceSink *sink)
+   sink->uuid = g_uuid_string_random ();
+   sink->state = ND_SINK_STATE_DISCONNECTED;
+   sink->cancellable = g_cancellable_new ();
++  /* The RTSP server, its timers and the GTK application use this context. */
++  sink->main_context = g_main_context_ref (g_main_context_default ());
+   sink->signalling_client = g_socket_client_new ();
+   sink->interface = 0;
+ }
+@@ -348,14 +353,26 @@ nd_wfd_mice_sink_sink_iface_init (NdSinkIface *iface)
+ }
+ 
+ static void
+-play_request_cb (NdWFDMiceSink *sink, GstRTSPContext *ctx, WfdClient *client)
++play_request_on_main (GObject *owner, GObject *client)
+ {
+-  g_debug ("NdWFDMiceSink: Got play request from client");
++  NdWFDMiceSink *sink = ND_WFD_MICE_SINK (owner);
++
++  if (sink->wfd_client != WFD_CLIENT (client) ||
++      sink->state != ND_SINK_STATE_WAIT_STREAMING)
++    return;
+ 
+   sink->state = ND_SINK_STATE_STREAMING;
+   g_object_notify (G_OBJECT (sink), "state");
+ }
+ 
++static void
++play_request_cb (NdWFDMiceSink *sink, GstRTSPContext *ctx, WfdClient *client)
++{
++  g_debug ("NdWFDMiceSink: Got play request from client");
++
++  nd_client_event_queue (sink->main_context, G_OBJECT (sink), G_OBJECT (client), play_request_on_main);
++}
++
+ gboolean
+ signalling_client_send (NdWFDMiceSink * self,
+                         const void    * message,
+@@ -419,12 +436,12 @@ signalling_client_send (NdWFDMiceSink * self,
+ }
+ 
+ static void
+-closed_cb (NdWFDMiceSink *sink, WfdClient *client)
++closed_on_main (GObject *owner, GObject *client)
+ {
+-  if (sink->state == ND_SINK_STATE_DISCONNECTED)
+-    return;
++  NdWFDMiceSink *sink = ND_WFD_MICE_SINK (owner);
+ 
+-  if (sink->wfd_client == NULL)
++  if (sink->wfd_client != WFD_CLIENT (client) ||
++      sink->state == ND_SINK_STATE_DISCONNECTED)
+     return;
+ 
+   nd_wfd_mice_sink_sink_stop_stream_int (sink);
+@@ -433,6 +450,12 @@ closed_cb (NdWFDMiceSink *sink, WfdClient *client)
+   g_object_notify (G_OBJECT (sink), "state");
+ }
+ 
++static void
++closed_cb (NdWFDMiceSink *sink, WfdClient *client)
++{
++  nd_client_event_queue (sink->main_context, G_OBJECT (sink), G_OBJECT (client), closed_on_main);
++}
++
+ static void
+ client_connected_cb (NdWFDMiceSink *sink, WfdClient *client, WfdServer *server)
+ {
+diff --git a/src/nd-wfd-p2p-sink.c b/src/nd-wfd-p2p-sink.c
+index 0f74a398..f7b8f46a 100644
+--- a/src/nd-wfd-p2p-sink.c
++++ b/src/nd-wfd-p2p-sink.c
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "gnome-network-displays-config.h"
++#include "nd-client-event.h"
+ #include "nd-enum-types.h"
+ #include "nd-firewalld.h"
+ #include "nd-uri-helpers.h"
+@@ -31,6 +32,7 @@ struct _NdWFDP2PSink
+   NdSinkState         state;
+ 
+   GCancellable       *cancellable;
++  GMainContext       *main_context;
+ 
+   NMClient           *nm_client;
+   NMDevice           *nm_device;
+@@ -252,6 +254,7 @@ nd_wfd_p2p_sink_finalize (GObject *object)
+   g_clear_object (&sink->missing_video_codec);
+   g_clear_object (&sink->missing_audio_codec);
+   g_clear_pointer (&sink->missing_firewall_zone, g_free);
++  g_main_context_unref (sink->main_context);
+ 
+   G_OBJECT_CLASS (nd_wfd_p2p_sink_parent_class)->finalize (object);
+ }
+@@ -302,6 +305,8 @@ nd_wfd_p2p_sink_init (NdWFDP2PSink *sink)
+   sink->uuid = g_uuid_string_random ();
+   sink->state = ND_SINK_STATE_DISCONNECTED;
+   sink->cancellable = g_cancellable_new ();
++  /* The RTSP server, its timers and the GTK application use this context. */
++  sink->main_context = g_main_context_ref (g_main_context_default ());
+ }
+ 
+ static gchar *
+@@ -337,21 +342,33 @@ nd_wfd_p2p_sink_sink_iface_init (NdSinkIface *iface)
+ }
+ 
+ static void
+-play_request_cb (NdWFDP2PSink *sink, GstRTSPContext *ctx, WfdClient *client)
++play_request_on_main (GObject *owner, GObject *client)
+ {
+-  g_debug ("NdWfdP2PSink: Got play request from client");
++  NdWFDP2PSink *sink = ND_WFD_P2P_SINK (owner);
++
++  if (sink->wfd_client != WFD_CLIENT (client) ||
++      sink->state != ND_SINK_STATE_WAIT_STREAMING)
++    return;
+ 
+   sink->state = ND_SINK_STATE_STREAMING;
+   g_object_notify (G_OBJECT (sink), "state");
+ }
+ 
+ static void
+-closed_cb (NdWFDP2PSink *sink, WfdClient *client)
++play_request_cb (NdWFDP2PSink *sink, GstRTSPContext *ctx, WfdClient *client)
+ {
+-  if (sink->state == ND_SINK_STATE_DISCONNECTED)
+-    return;
++  g_debug ("NdWfdP2PSink: Got play request from client");
++
++  nd_client_event_queue (sink->main_context, G_OBJECT (sink), G_OBJECT (client), play_request_on_main);
++}
+ 
+-  if (sink->wfd_client == NULL)
++static void
++closed_on_main (GObject *owner, GObject *client)
++{
++  NdWFDP2PSink *sink = ND_WFD_P2P_SINK (owner);
++
++  if (sink->wfd_client != WFD_CLIENT (client) ||
++      sink->state == ND_SINK_STATE_DISCONNECTED)
+     return;
+ 
+   nd_wfd_p2p_sink_sink_stop_stream_int (sink);
+@@ -360,6 +377,12 @@ closed_cb (NdWFDP2PSink *sink, WfdClient *client)
+   g_object_notify (G_OBJECT (sink), "state");
+ }
+ 
++static void
++closed_cb (NdWFDP2PSink *sink, WfdClient *client)
++{
++  nd_client_event_queue (sink->main_context, G_OBJECT (sink), G_OBJECT (client), closed_on_main);
++}
++
+ static void
+ client_connected_cb (NdWFDP2PSink *sink, WfdClient *client, WfdServer *server)
+ {
+diff --git a/tests/test-client-event.c b/tests/test-client-event.c
+new file mode 100644
+index 00000000..90659b6b
+--- /dev/null
++++ b/tests/test-client-event.c
+@@ -0,0 +1,163 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++
++#include "nd-client-event.h"
++
++typedef struct
++{
++  GMainContext *context;
++  GThread *thread;
++  GObject *owner;
++  GObject *client;
++  guint calls;
++  GString *order;
++} TestState;
++
++static TestState *
++check_dispatch (GObject *owner, GObject *client)
++{
++  TestState *state = g_object_get_data (owner, "test-state");
++
++  g_assert_true (g_thread_self () == state->thread);
++  g_assert_true (g_main_context_is_owner (state->context));
++  g_assert_true (owner == state->owner);
++  g_assert_true (client == state->client);
++  state->calls++;
++  return state;
++}
++
++static void
++received (GObject *owner, GObject *client)
++{
++  check_dispatch (owner, client);
++}
++
++static void
++play (GObject *owner, GObject *client)
++{
++  g_string_append_c (check_dispatch (owner, client)->order, 'P');
++}
++
++static void
++closed (GObject *owner, GObject *client)
++{
++  g_string_append_c (check_dispatch (owner, client)->order, 'C');
++}
++
++static gpointer
++queue_from_worker (gpointer data)
++{
++  TestState *state = data;
++  g_autoptr(GMainContext) worker_context = g_main_context_new ();
++
++  g_main_context_push_thread_default (worker_context);
++  nd_client_event_queue (state->context, state->owner, state->client, received);
++  g_main_context_pop_thread_default (worker_context);
++  return NULL;
++}
++
++static TestState
++state_new (GMainContext *context, GObject *owner, GObject *client)
++{
++  TestState state = { context, g_thread_self (), owner, client, 0, NULL };
++  return state;
++}
++
++static void
++test_worker_context_and_lifetime (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_new ();
++  GObject *owner = g_object_new (G_TYPE_OBJECT, NULL);
++  GObject *client = g_object_new (G_TYPE_OBJECT, NULL);
++  gpointer weak_owner = owner, weak_client = client;
++  TestState state = state_new (context, owner, client);
++  g_object_set_data (owner, "test-state", &state);
++  g_object_add_weak_pointer (owner, &weak_owner);
++  g_object_add_weak_pointer (client, &weak_client);
++
++  GThread *worker = g_thread_new ("rtsp-test", queue_from_worker, &state);
++  g_thread_join (worker);
++  g_assert_cmpuint (state.calls, ==, 0);
++  g_object_unref (owner);
++  g_object_unref (client);
++  g_assert_nonnull (weak_owner);
++  g_assert_nonnull (weak_client);
++
++  g_assert_true (g_main_context_iteration (context, FALSE));
++  g_assert_cmpuint (state.calls, ==, 1);
++  g_assert_null (weak_owner);
++  g_assert_null (weak_client);
++  g_assert_false (g_main_context_pending (context));
++}
++
++static void
++test_always_async_default (void)
++{
++  g_autoptr(GObject) owner = g_object_new (G_TYPE_OBJECT, NULL);
++  g_autoptr(GObject) client = g_object_new (G_TYPE_OBJECT, NULL);
++  GMainContext *context = g_main_context_default ();
++  TestState state = state_new (context, owner, client);
++  g_object_set_data (owner, "test-state", &state);
++
++  /* invoke_full would run inline when the caller owns this context. */
++  g_assert_true (g_main_context_acquire (context));
++  nd_client_event_queue (NULL, owner, client, received);
++  g_assert_cmpuint (state.calls, ==, 0);
++  g_main_context_release (context);
++  g_assert_true (g_main_context_iteration (context, FALSE));
++  g_assert_cmpuint (state.calls, ==, 1);
++}
++
++static void
++test_source_removal_releases_objects (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_new ();
++  GObject *owner = g_object_new (G_TYPE_OBJECT, NULL);
++  GObject *client = g_object_new (G_TYPE_OBJECT, NULL);
++  gpointer weak_owner = owner, weak_client = client;
++  TestState state = state_new (context, owner, client);
++  g_object_set_data (owner, "test-state", &state);
++  g_object_add_weak_pointer (owner, &weak_owner);
++  g_object_add_weak_pointer (client, &weak_client);
++
++  guint id = nd_client_event_queue (context, owner, client, received);
++  g_object_unref (owner);
++  g_object_unref (client);
++  GSource *source = g_main_context_find_source_by_id (context, id);
++  g_assert_nonnull (source);
++  g_source_destroy (source);
++  g_assert_null (weak_owner);
++  g_assert_null (weak_client);
++  g_assert_cmpuint (state.calls, ==, 0);
++  g_assert_false (g_main_context_pending (context));
++}
++
++static void
++test_event_order (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_new ();
++  g_autoptr(GObject) owner = g_object_new (G_TYPE_OBJECT, NULL);
++  g_autoptr(GObject) client = g_object_new (G_TYPE_OBJECT, NULL);
++  g_autoptr(GString) order = g_string_new (NULL);
++  TestState state = state_new (context, owner, client);
++  state.order = order;
++  g_object_set_data (owner, "test-state", &state);
++
++  nd_client_event_queue (context, owner, client, play);
++  nd_client_event_queue (context, owner, client, closed);
++  g_assert_cmpuint (state.calls, ==, 0);
++  while (g_main_context_iteration (context, FALSE))
++    ;
++  g_assert_cmpuint (state.calls, ==, 2);
++  g_assert_cmpstr (order->str, ==, "PC");
++}
++
++int
++main (int argc, char **argv)
++{
++  g_test_init (&argc, &argv, NULL);
++  g_test_add_func ("/client-event/worker-context-and-lifetime", test_worker_context_and_lifetime);
++  g_test_add_func ("/client-event/always-async-default", test_always_async_default);
++  g_test_add_func ("/client-event/source-removal-releases-objects", test_source_removal_releases_objects);
++  g_test_add_func ("/client-event/event-order", test_event_order);
++  return g_test_run ();
++}
+diff --git a/tests/test-mice-client-event.c b/tests/test-mice-client-event.c
+new file mode 100644
+index 00000000..9ed0c31b
+--- /dev/null
++++ b/tests/test-mice-client-event.c
+@@ -0,0 +1,187 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++
++/* Exercise the real private callbacks without creating a network connection. */
++#include "../src/nd-wfd-mice-sink.c"
++
++/* URI factories are unrelated to these callbacks; do not instantiate other
++ * transports or discover/connect to any receiver in this unit test. */
++gchar *
++nd_uri_helpers_generate_uri (GHashTable *params)
++{
++  g_assert_not_reached ();
++}
++
++GHashTable *
++nd_uri_helpers_parse_uri (gchar *uri)
++{
++  g_assert_not_reached ();
++}
++
++typedef struct
++{
++  GMainContext *context;
++  GThread *thread;
++  guint notifications;
++} Observer;
++
++typedef struct
++{
++  NdWFDMiceSink *sink;
++  WfdClient *client;
++  gboolean close;
++} WorkerEvent;
++
++static void
++state_notified (GObject *sink, GParamSpec *pspec, Observer *observer)
++{
++  g_assert_true (g_thread_self () == observer->thread);
++  g_assert_true (g_main_context_is_owner (observer->context));
++  observer->notifications++;
++}
++
++static gpointer
++send_event (gpointer data)
++{
++  WorkerEvent *event = data;
++
++  if (event->close)
++    closed_cb (event->sink, event->client);
++  else
++    play_request_cb (event->sink, NULL, event->client);
++  return NULL;
++}
++
++static void
++queue_event (NdWFDMiceSink *sink, WfdClient *client, gboolean close)
++{
++  WorkerEvent event = { sink, client, close };
++  GThread *thread = g_thread_new ("rtsp-test", send_event, &event);
++  g_thread_join (thread);
++}
++
++static NdWFDMiceSink *
++new_sink (GMainContext *context)
++{
++  NdWFDMiceSink *sink;
++
++  g_main_context_push_thread_default (context);
++  sink = g_object_new (ND_TYPE_WFD_MICE_SINK, NULL);
++  g_main_context_pop_thread_default (context);
++  g_assert_true (sink->main_context == context);
++  sink->state = ND_SINK_STATE_WAIT_STREAMING;
++  return sink;
++}
++
++static void
++drain (GMainContext *context)
++{
++  while (g_main_context_iteration (context, FALSE))
++    ;
++}
++
++static void
++test_play_and_close_on_owner_context (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
++  g_autoptr(NdWFDMiceSink) sink = new_sink (context);
++  g_autoptr(WfdClient) client = wfd_client_new ();
++  Observer observer = { context, g_thread_self (), 0 };
++  sink->wfd_client = g_object_ref (client);
++  g_signal_connect (sink, "notify::state", G_CALLBACK (state_notified), &observer);
++
++  queue_event (sink, client, FALSE);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_WAIT_STREAMING);
++  g_assert_cmpuint (observer.notifications, ==, 0);
++  g_autoptr(GMainContext) unrelated_context = g_main_context_new ();
++  drain (unrelated_context);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_WAIT_STREAMING);
++  drain (context);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_STREAMING);
++  g_assert_cmpuint (observer.notifications, ==, 1);
++
++  queue_event (sink, client, FALSE);
++  drain (context);
++  g_assert_cmpuint (observer.notifications, ==, 1);
++
++  queue_event (sink, client, TRUE);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_STREAMING);
++  drain (context);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_DISCONNECTED);
++  g_assert_null (sink->wfd_client);
++  g_assert_cmpuint (observer.notifications, ==, 2);
++}
++
++static void
++test_replaced_client_is_ignored (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
++  g_autoptr(NdWFDMiceSink) sink = new_sink (context);
++  g_autoptr(WfdClient) old = wfd_client_new ();
++  g_autoptr(WfdClient) current = wfd_client_new ();
++  gpointer weak_old = old;
++  Observer observer = { context, g_thread_self (), 0 };
++  g_object_add_weak_pointer (G_OBJECT (old), &weak_old);
++  g_signal_connect (sink, "notify::state", G_CALLBACK (state_notified), &observer);
++  sink->wfd_client = g_object_ref (old);
++
++  queue_event (sink, old, FALSE);
++  queue_event (sink, old, TRUE);
++  g_set_object (&sink->wfd_client, current);
++  g_clear_object (&old);
++  g_assert_nonnull (weak_old);
++  drain (context);
++  g_assert_null (weak_old);
++  g_assert_true (sink->wfd_client == current);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_WAIT_STREAMING);
++  g_assert_cmpuint (observer.notifications, ==, 0);
++
++  sink->state = ND_SINK_STATE_ERROR;
++  queue_event (sink, current, FALSE);
++  drain (context);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_ERROR);
++  g_assert_cmpuint (observer.notifications, ==, 0);
++
++  sink->state = ND_SINK_STATE_WAIT_STREAMING;
++  queue_event (sink, current, FALSE);
++  drain (context);
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_STREAMING);
++  queue_event (sink, current, TRUE);
++  drain (context);
++  g_assert_cmpuint (observer.notifications, ==, 2);
++}
++
++static void
++test_cancel_before_dispatch (void)
++{
++  g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
++  NdWFDMiceSink *sink = new_sink (context);
++  WfdClient *client = wfd_client_new ();
++  gpointer weak_sink = sink, weak_client = client;
++  g_object_add_weak_pointer (G_OBJECT (sink), &weak_sink);
++  g_object_add_weak_pointer (G_OBJECT (client), &weak_client);
++  sink->wfd_client = g_object_ref (client);
++
++  queue_event (sink, client, FALSE);
++  queue_event (sink, client, TRUE);
++  nd_sink_stop_stream (ND_SINK (sink));
++  g_assert_cmpint (sink->state, ==, ND_SINK_STATE_DISCONNECTED);
++  g_assert_null (sink->wfd_client);
++  g_object_unref (sink);
++  g_object_unref (client);
++  g_assert_nonnull (weak_sink);
++  g_assert_nonnull (weak_client);
++  drain (context);
++  g_assert_null (weak_sink);
++  g_assert_null (weak_client);
++}
++
++int
++main (int argc, char **argv)
++{
++  g_test_init (&argc, &argv, NULL);
++  gst_init (&argc, &argv);
++  g_test_add_func ("/mice-client-event/owner-context-play-close", test_play_and_close_on_owner_context);
++  g_test_add_func ("/mice-client-event/replaced-client", test_replaced_client_is_ignored);
++  g_test_add_func ("/mice-client-event/cancel-before-dispatch", test_cancel_before_dispatch);
++  return g_test_run ();
++}
+-- 
+GitLab
+
+
+From 2a587e74f1d1e79d9341428484f9a6cb13f53c27 Mon Sep 17 00:00:00 2001
+From: Steve Sharpe <8437963+WikiSteve@users.noreply.github.com>
+Date: Mon, 2 Nov 2026 15:45:06 -0400
+Subject: [PATCH 2/3] Clarify default-context test and build fixtures on demand
+
+---
+ src/meson.build                |  2 ++
+ tests/test-mice-client-event.c | 19 ++++++++-----------
+ 2 files changed, 10 insertions(+), 11 deletions(-)
+
+diff --git a/src/meson.build b/src/meson.build
+index 0f614e98..3eee44bd 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -76,6 +76,7 @@ client_event_test = executable('test-client-event',
+   '../tests/test-client-event.c', 'nd-client-event.c',
+   include_directories: include_directories('.'),
+   dependencies: dependency('gobject-2.0'),
++  build_by_default: false,
+ )
+ test('client-event', client_event_test)
+ 
+@@ -85,6 +86,7 @@ mice_client_event_test = executable('test-mice-client-event',
+   include_directories: include_directories('.'),
+   dependencies: gnome_nd_common_deps,
+   link_with: wfd_server,
++  build_by_default: false,
+ )
+ test('mice-client-event', mice_client_event_test)
+ 
+diff --git a/tests/test-mice-client-event.c b/tests/test-mice-client-event.c
+index 9ed0c31b..6e0f4b04 100644
+--- a/tests/test-mice-client-event.c
++++ b/tests/test-mice-client-event.c
+@@ -60,14 +60,11 @@ queue_event (NdWFDMiceSink *sink, WfdClient *client, gboolean close)
+ }
+ 
+ static NdWFDMiceSink *
+-new_sink (GMainContext *context)
++new_sink (void)
+ {
+-  NdWFDMiceSink *sink;
++  NdWFDMiceSink *sink = g_object_new (ND_TYPE_WFD_MICE_SINK, NULL);
+ 
+-  g_main_context_push_thread_default (context);
+-  sink = g_object_new (ND_TYPE_WFD_MICE_SINK, NULL);
+-  g_main_context_pop_thread_default (context);
+-  g_assert_true (sink->main_context == context);
++  g_assert_true (sink->main_context == g_main_context_default ());
+   sink->state = ND_SINK_STATE_WAIT_STREAMING;
+   return sink;
+ }
+@@ -80,10 +77,10 @@ drain (GMainContext *context)
+ }
+ 
+ static void
+-test_play_and_close_on_owner_context (void)
++test_play_and_close_on_default_context (void)
+ {
+   g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
+-  g_autoptr(NdWFDMiceSink) sink = new_sink (context);
++  g_autoptr(NdWFDMiceSink) sink = new_sink ();
+   g_autoptr(WfdClient) client = wfd_client_new ();
+   Observer observer = { context, g_thread_self (), 0 };
+   sink->wfd_client = g_object_ref (client);
+@@ -115,7 +112,7 @@ static void
+ test_replaced_client_is_ignored (void)
+ {
+   g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
+-  g_autoptr(NdWFDMiceSink) sink = new_sink (context);
++  g_autoptr(NdWFDMiceSink) sink = new_sink ();
+   g_autoptr(WfdClient) old = wfd_client_new ();
+   g_autoptr(WfdClient) current = wfd_client_new ();
+   gpointer weak_old = old;
+@@ -154,7 +151,7 @@ static void
+ test_cancel_before_dispatch (void)
+ {
+   g_autoptr(GMainContext) context = g_main_context_ref (g_main_context_default ());
+-  NdWFDMiceSink *sink = new_sink (context);
++  NdWFDMiceSink *sink = new_sink ();
+   WfdClient *client = wfd_client_new ();
+   gpointer weak_sink = sink, weak_client = client;
+   g_object_add_weak_pointer (G_OBJECT (sink), &weak_sink);
+@@ -180,7 +177,7 @@ main (int argc, char **argv)
+ {
+   g_test_init (&argc, &argv, NULL);
+   gst_init (&argc, &argv);
+-  g_test_add_func ("/mice-client-event/owner-context-play-close", test_play_and_close_on_owner_context);
++  g_test_add_func ("/mice-client-event/global-default-play-close", test_play_and_close_on_default_context);
+   g_test_add_func ("/mice-client-event/replaced-client", test_replaced_client_is_ignored);
+   g_test_add_func ("/mice-client-event/cancel-before-dispatch", test_cancel_before_dispatch);
+   return g_test_run ();
+-- 
+GitLab
+
+
+From 4a3c0ac0761596a0004c98b8b3d368b47887eef4 Mon Sep 17 00:00:00 2001
+From: Steve Sharpe <8437963+WikiSteve@users.noreply.github.com>
+Date: Mon, 2 Nov 2026 16:01:32 -0400
+Subject: [PATCH 3/3] Refresh translation source references for the CI check
+
+---
+ po/gnome-network-displays.pot | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/po/gnome-network-displays.pot b/po/gnome-network-displays.pot
+index b381ce77..6ef8931c 100644
+--- a/po/gnome-network-displays.pot
++++ b/po/gnome-network-displays.pot
+@@ -8,7 +8,7 @@ msgid ""
+ msgstr ""
+ "Project-Id-Version: gnome-network-displays\n"
+ "Report-Msgid-Bugs-To: \n"
+-"POT-Creation-Date: 2025-12-14 23:06+0000\n"
++"POT-Creation-Date: 2026-11-02 19:30+0000\n"
+ "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+ "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+ "Language-Team: LANGUAGE <LL@li.org>\n"
+@@ -115,19 +115,19 @@ msgstr ""
+ msgid "Please install one of the following GStreamer plugins by clicking below"
+ msgstr ""
+ 
+-#: src/app/nd-window.c:238
++#: src/app/nd-window.c:239
+ msgid "Checking and installing required firewall zones."
+ msgstr ""
+ 
+-#: src/app/nd-window.c:245
++#: src/app/nd-window.c:246
+ msgid "Making P2P connection"
+ msgstr ""
+ 
+-#: src/app/nd-window.c:252
++#: src/app/nd-window.c:253
+ msgid "Establishing connection to sink"
+ msgstr ""
+ 
+-#: src/app/nd-window.c:259
++#: src/app/nd-window.c:260
+ msgid "Starting to stream"
+ msgstr ""
+ 
+-- 
+GitLab
+
