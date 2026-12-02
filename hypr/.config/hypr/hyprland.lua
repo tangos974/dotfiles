@@ -14,7 +14,9 @@ require("default.hypr.omarchy")
 
 -- Personal overrides, loaded after Omarchy's defaults so package updates can
 -- improve the defaults without rewriting these files.
-require("hypr.monitors")
+-- monitors.lua is written by nwg-displays and kept out of git; without it
+-- (fresh machine) Hyprland places the screens on its own.
+pcall(require, "hypr.monitors")
 require("hypr.input")
 require("hypr.bindings")
 require("hypr.looknfeel")

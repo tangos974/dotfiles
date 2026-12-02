@@ -19,8 +19,9 @@
 # Claude files
 **/claude_notes/**
 
-# Monitor live files
+# Monitor live files (written by nwg-displays, port names differ per machine and dock)
 **/monitors.conf
+**/monitors.lua
 
 # Python bytecode (the nwg-displays override is Python)
 __pycache__/
