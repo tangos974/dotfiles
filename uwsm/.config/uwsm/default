@@ -24,3 +24,10 @@ export BROWSER=web-browser-router.sh
 # which uses xdg-terminal-exec --app-id and fails with a D-Bus activation
 # error. Bashrc has the same prepend for interactive shells.
 export PATH="$HOME/.local/share/omarchy-overrides/bin:$PATH"
+
+# OpenCode: don't discover ~/.claude or project .claude dirs. The claude.ai
+# skills synced into ~/.claude/skills/synced (built-in-browser, computer-use…)
+# describe tools OpenCode doesn't have and misled the local model. Skills for
+# OpenCode live in ~/.agents/skills. Bashrc has the same export so new
+# terminals pick it up without a relogin.
+export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1

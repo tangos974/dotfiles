@@ -29,3 +29,7 @@ Challenges and anti-bot walls:
 - While the user holds control, don't retry navigate/click/scroll — a {paused: ...} response means the takeover is still active. Use control_status() to re-check who has control or re-surface the reach info.
 - When the user says they're done (or tells you to give up on the takeover), call release_control() and continue from the page it reports — they may have left you on a different tab or URL; that page is now your current page. Re-check with markers() if you need to confirm the wall cleared.
 - If a wall persists even after a human takeover, report that the site is blocking the stealth browser and stop.
+
+Browser restarts:
+- The browser has a memory cap. If a page grows past it, the browser is killed and restarted: your page, tabs and scroll position are gone, logins are kept. You find out in one of three ways: a tool call fails with a connection error, a result carries `restart_notice`, or get_text/get_html starts with "[stealth-browser restart notice]". status() also reports it as `last_restart`.
+- When that happens, tell the user plainly that the browser ran out of memory and was restarted (quote the reason), then re-navigate and continue in smaller steps as the notice advises. Do not silently retry the same heavy sequence.

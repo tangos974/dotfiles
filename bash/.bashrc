@@ -12,6 +12,11 @@ source ~/.local/share/omarchy/default/bash/functions
 # that git working tree (which previously broke omarchy-update).
 export PATH="$HOME/.local/share/omarchy-overrides/bin:$PATH"
 
+# OpenCode: skip ~/.claude discovery (synced claude.ai skills mislead the local
+# model). Mirrors ~/.config/uwsm/default; the background server inherits it from
+# whichever shell starts it.
+export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
+
 __omarchy_cache_dir="$HOME/.cache/omarchy/bash"
 mkdir -p "$__omarchy_cache_dir"
 
