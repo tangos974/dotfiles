@@ -23,8 +23,10 @@ echo "  Source: $POLICIES_SRC"
 echo "  Target: $POLICIES_DST"
 echo ""
 
-sudo cp "$POLICIES_SRC" "$POLICIES_DST"
-sudo chmod 644 "$POLICIES_DST"
+if ! sudo install -m 644 "$POLICIES_SRC" "$POLICIES_DST"; then
+  echo "Failed to install policies.json (sudo needs a real terminal)." >&2
+  exit 1
+fi
 
 echo "Done. Restart Mullvad Browser for policies to take effect."
 echo ""
@@ -36,3 +38,7 @@ with open('$POLICIES_SRC') as f:
 for ext_id in data.get('policies', {}).get('ExtensionSettings', {}):
     print(f'  - {ext_id}')
 "
+
+echo ""
+echo "FoxyProxy is installed unconfigured. To add the Homelab SOCKS5 proxy to a profile:"
+echo "  FoxyProxy -> Options -> Import button (next to Export) -> ${DOTFILES_DIR}/mullvad-policies/foxyproxy-homelab.json, then Save."
