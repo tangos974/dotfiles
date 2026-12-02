@@ -64,13 +64,14 @@ echo "  -> Terminals (Kitty, Ghostty)"
 "$SCRIPT_DIR/setup-ssh-term.sh"
 command -v omarchy-default-terminal >/dev/null 2>&1 && omarchy-default-terminal ghostty >/dev/null 2>&1 || true
 
-echo "  -> CLI tools + small apps (tree, gnome-calculator, satty, kubectl/kubectx/k9s, jolt, vortix)"
+echo "  -> CLI tools + small apps (tree, gnome-calculator, satty, kubectl/kubectx/k9s, jolt, vortix, vncviewer)"
 "$SCRIPT_DIR/install-tree.sh"
 "$SCRIPT_DIR/install-gnome-calculator.sh"
 "$SCRIPT_DIR/install-satty.sh"
 "$SCRIPT_DIR/install-kubernetes-tools.sh"
 "$SCRIPT_DIR/install-jolt.sh"
 "$SCRIPT_DIR/install-vortix.sh"
+"$SCRIPT_DIR/install-tigervnc-viewer.sh"
 
 # ---------------------------------------------------------------------------
 # 2) Per-feature setup (depends on configs already stowed by phase 1)
@@ -86,6 +87,9 @@ echo "  -> Keyboard layouts (UK / US / FR via fcitx5)"
 
 echo "  -> Omarchy shell plugins (bar keyboard-layout widget showing GB/US/FR)"
 "$SCRIPT_DIR/setup-omarchy-plugins.sh"
+
+echo "  -> Omarchy bar lock (widgets can't be dragged off the bar by accident)"
+"$SCRIPT_DIR/setup-omarchy-bar-lock.sh"
 
 echo "  -> Great Wave branding (login, boot/shutdown, banner, bar and menu icons)"
 "$SCRIPT_DIR/setup-great-wave-branding.sh" ||
@@ -103,6 +107,9 @@ fi
 echo "  -> OpenCode config (config only; binary installed separately)"
 "$SCRIPT_DIR/setup-opencode.sh"
 
+echo "  -> Claude Code homelab access (instructions + MCP servers; binary installed separately)"
+"$SCRIPT_DIR/setup-claude-code.sh"
+
 echo "  -> systemd-logind lid + sleep drop-ins (suspend-then-hibernate)"
 "$SCRIPT_DIR/setup-systemd-lid-sleep.sh"
 
@@ -118,8 +125,15 @@ echo "  -> sched_ext interactive scheduler (scx_bpfland, anti-stutter)"
 echo "  -> CPU reservation (cpuset: dedicate 1 thread to the compositor)"
 "$SCRIPT_DIR/setup-cpu-reservation.sh"
 
-echo "  -> Quad9 DNS provider (root helper + sudoers rule; does not switch DNS)"
-"$SCRIPT_DIR/setup-dns-quad9.sh"
+echo "  -> Extra DNS provider: DigiGes (root helper + sudoers rule; does not switch DNS)"
+"$SCRIPT_DIR/setup-dns-providers.sh"
+
+echo "  -> Homelab NAS automount + .home DNS delegate (works with or without the tunnel)"
+"$SCRIPT_DIR/setup-homelab-nas.sh"
+
+echo "  -> Homelab WireGuard profile from Infisical (needs ~/Homelab + infisical login; does not connect)"
+"$SCRIPT_DIR/setup-homelab-tunnel.sh" ||
+  printf '%s\n' "  Note: rerun setup-homelab-tunnel.sh once ~/Homelab is cloned and infisical is logged in." >&2
 
 # ---------------------------------------------------------------------------
 # 3) Webapps + Mullvad profiles

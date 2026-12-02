@@ -1,20 +1,21 @@
 #!/bin/bash
 
-# Thin override of Omarchy's omarchy-dns that adds one provider, "Quad9".
-# Everything else is passed straight to the packaged command, so upstream
-# changes to DHCP / Cloudflare / Google / Custom keep flowing through.
+# Thin override of Omarchy's omarchy-dns that adds one provider, "DigiGes"
+# (Digitale Gesellschaft + FDN). Everything else is passed straight to the
+# packaged command, so upstream changes to DHCP / Cloudflare / Google / Custom
+# keep flowing through.
 #
-#   omarchy-dns          -> prints Quad9 when it is active, else upstream's answer
-#   omarchy-dns Quad9    -> switches to Quad9 (root helper from bin/setup-dns-quad9.sh)
+#   omarchy-dns          -> prints DigiGes when active, else upstream's answer
+#   omarchy-dns DigiGes  -> switches to DigiGes (root helper from
+#                           bin/setup-dns-providers.sh)
 
 stock=/usr/bin/omarchy-dns
-helper=/usr/local/bin/omarchy-dns-quad9
 nm_conf=/etc/NetworkManager/conf.d/20-omarchy-dns.conf
 
-case "${1:-}" in
-Quad9 | quad9)
+run_helper() {
+  local label=$1 helper=$2
   if [[ ! -x $helper ]]; then
-    echo "Quad9 DNS is not installed. Run ~/dotfiles/bin/setup-dns-quad9.sh first." >&2
+    echo "$label DNS is not installed. Run ~/dotfiles/bin/setup-dns-providers.sh first." >&2
     exit 1
   fi
   if (( EUID == 0 )); then
@@ -24,12 +25,17 @@ Quad9 | quad9)
   else
     exec pkexec "$helper"
   fi
+}
+
+case "${1:-}" in
+DigiGes | digiges)
+  run_helper DigiGes /usr/local/bin/omarchy-dns-digiges
   ;;
 "")
   provider=$("$stock") || exit
-  # Upstream reports Quad9's addresses as "Custom".
-  if [[ $provider == Custom ]] && grep -qs '^servers=9\.9\.9\.9,' "$nm_conf"; then
-    provider=Quad9
+  # Upstream reports the helper's addresses as "Custom".
+  if [[ $provider == Custom ]] && grep -qs '^servers=185\.95\.218\.42,' "$nm_conf"; then
+    provider=DigiGes
   fi
   echo "$provider"
   ;;

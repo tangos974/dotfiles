@@ -25,13 +25,14 @@ The master script is idempotent — re-run it after pulling upstream and every s
 | `mullvad-webapp/`  | (linked manually into Mullvad WebApps profile) | `user.js` + `userChrome.css` for the dedicated WebApps profile     |
 | `fastfetch/`       | `~/.config/fastfetch/`               | Omarchy's fastfetch config with the logo printed raw (colour art)           |
 | `omarchy/`         | `~/.config/omarchy/`, `~/.local/share/icons/` | Great Wave branding (see [Branding](#branding)), the update hook that keeps it, and the shell plugins |
-| `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides that shadow upstream commands: `omarchy-launch-webapp` (web apps in the Mullvad WebApps profile), `omarchy-dns` (adds the Quad9 provider; root half from `setup-dns-quad9.sh`), `omarchy-capture-screenshot` (the old slurp + grim + Satty flow instead of Omasnap; packages from `install-satty.sh`) and `nwg-displays` (see [Hyprland](#hyprland)). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
+| `omarchy-bin/`     | `~/.local/share/omarchy-overrides/bin/` | Thin overrides that shadow upstream commands: `omarchy-launch-webapp` (web apps in the Mullvad WebApps profile), `omarchy-dns` (adds the DigiGes provider — Digitale Gesellschaft + FDN, encrypted; root half from `setup-dns-providers.sh`), `omarchy-capture-screenshot` (the old slurp + grim + Satty flow instead of Omasnap; packages from `install-satty.sh`) and `nwg-displays` (see [Hyprland](#hyprland)). Put ahead of `/usr/share/omarchy/bin` on `$PATH` by `bash/.bashrc`, `uwsm/default` and `hypr/envs.lua`. |
 | `ssh/`             | `~/.ssh/config.d/`                   | `terminal.conf`: every SSH session reports `TERM=xterm-256color` (Ghostty's `xterm-ghostty` is unknown to most servers; covers `gcloud compute ssh` and other tools that bypass Ghostty's `ssh` wrapper). `~/.ssh/config` stays untracked; `setup-ssh-term.sh` appends one `Include` to it. |
 | `systemd-user/`    | `~/.config/systemd/user/`            | Slice drop-ins for UI CPU priority                                          |
 | `uwsm/`            | `~/.config/uwsm/`                    | uwsm session env (default browser, editor, terminal)                        |
 | `omarchy-plugins/` | (copied, not stowed — see [Shell plugins](#shell-plugins)) | Omarchy shell (Quickshell) plugins: a keyboard-layout bar widget that shows GB / US / FR |
 | `bin/`             | (not stowed — invoked directly)      | All the install / setup / runtime scripts                                   |
 | `opencode/`        | `~/.config/opencode/`                | OpenCode agent config (see [OpenCode](#opencode)): default model + homelab llama-swap provider, custom agents, SearXNG MCP server, and agent prompts. Runtime state (`opencode.db`, `node_modules/`, …) is gitignored. |
+| `claude/`          | `~/.claude/CLAUDE.md`                | Claude Code user-level instructions for the homelab web tools (see [Claude Code](#claude-code)) |
 | `mise/`            | `~/.config/mise/`                    | [mise](https://mise.jdx.dev) tool pins: `node` on the LTS line; `go`/`python`/`uv`/`terraform`/`ansible-core` tracking `latest`. Shell activation lives in `bash/.bashrc`; `install-mise.sh` installs mise + the tools. |
 
 ## `bin/` script naming
@@ -56,6 +57,7 @@ The master script invokes them in four phases (see `bin/master-installation.sh`)
 - `install-ghostty.sh` — Ghostty as the xdg default terminal; removes the 3.x local desktop entry whose `+new-window` broke every app-id launch (TUIs, floating terminals) on Omarchy 4, which ships its own preload service.
 - `setup-systemd-lid-sleep.sh` — installs `/etc/systemd/{logind,sleep}.conf.d/` drop-ins for suspend-then-hibernate.
 - `setup-battery-charge-limit.sh` — keeps the battery between 50 and 90% on AC through the kernel's Dell charge control (`charge_type=Custom` plus the start/end thresholds, persisted by a udev rule). Omarchy shows the thresholds even when the mode is still Fast, which is why the bar can say 50–90% while the cell sits at 100%.
+- `setup-homelab-nas.sh` — on-demand CIFS mount of the homelab NAS at `/mnt/raspberrypi-shared` (by IP, not bound to the WireGuard interface, so it works over home WiFi directly and through the tunnel when away) plus a systemd-resolved delegate sending `*.home` lookups to the router. `~/.smbcredentials` is created by hand and stays out of git.
 - `setup-limine-quiet-boot.sh` — optional: edits `/boot/limine.conf` for a quieter boot screen (run manually).
 - `setup-mullvad-profiles.sh` / `setup-mullvad-policies.sh` — install Mullvad Browser configuration (see [Mullvad Browser profiles](#mullvad-browser-profiles)).
 - `install-speech-dispatcher.sh` — installs speech-dispatcher wired to homelab TTS (see [Text-to-speech (FastKoko)](#text-to-speech-fastkoko)).
@@ -106,6 +108,10 @@ The old Waybar custom modules come back as Omarchy's built-in **command modules*
 
 Built-ins that replaced old Waybar modules outright: menu, clock, update, tray drawer, network, audio, power (battery + profiles), microphone, active window, and the indicators cluster (stay awake, screen recording, do-not-disturb, dictation).
 
+### Bar lock
+
+Since Omarchy 4.5 any bar widget can be dragged, and one let go below the bar is deleted from `shell.json`; a click on a workspace number that slips is enough, and there is no setting to turn it off. `setup-omarchy-bar-lock.sh` disables widget dragging by changing one line of the packaged `Bar.qml` (`bin/omarchy-bar-lock`, installed to `/usr/local/bin`), and a pacman hook re-applies it after every `omarchy` upgrade. Rearrange with `omarchy bar move <id>` instead; `setup-omarchy-bar-lock.sh --uninstall` undoes it. Drop it once upstream ships its own lock.
+
 ## UI CPU priority
 
 Under CPU load (builds, browser tabs, video encode) the default scheduler treats Hyprland like any other process, so the compositor misses frame deadlines and every monitor stutters — which wrecks video calls. uwsm already puts the compositor (plus pipewire/wireplumber) in `session.slice` and regular apps in `app.slice/app-graphical.slice`; the `systemd-user` package adds slice drop-ins that turn that placement into actual priority:
@@ -126,6 +132,7 @@ Three profiles are defined by the dotfiles: **Perso** (default), **Easier**, **W
 - `mullvad-profiles/profiles.ini` — names, fixed relative `Path=Perso|Easier|WebApps`, and `Default=1` on Perso. Installed as a **copy** (not stowed): the browser rewrites `profiles.ini` on first launch to add a machine-specific `[InstallXXXX]` hash, which would churn a stow symlink.
 - `mullvad-perso/` / `mullvad-easier/` / `mullvad-webapp/` — each holds the profile's `user.js` and `userChrome.css`. `setup-mullvad-profiles.sh` symlinks them into the matching profile dir under `~/.mullvad/mullvadbrowser/`.
 - `mullvad-policies/policies.json` — extension/policy settings shared by all profiles, copied (sudo) into `/opt/mullvad-browser/distribution/` by `setup-mullvad-policies.sh`.
+- `mullvad-policies/foxyproxy-homelab.json` — FoxyProxy settings to **import by hand**: one SOCKS5 proxy, "Homelab" (`192.168.20.34:1080`, no auth, DNS through the proxy), no patterns, mode left on *Disable* so importing never turns it on. It is the homelab's `socks_proxy` role seen from the browser: one profile leaves through the home WAN IP while the rest of the laptop keeps its own egress, and it only answers WireGuard clients, so the tunnel must be up. `policies.json` force-installs the extension in every profile but leaves it unconfigured; in the profile that should use the proxy (Perso), open FoxyProxy → Options, press the **Import** button on the Options tab (next to Export), pick this file, then Save. The settings are not pushed through the policy file on purpose: FoxyProxy does read managed storage (`3rdparty.Extensions`), but that applies to all three profiles at once and locks its options page.
 
 `setup-mullvad-profiles.sh` aborts if the browser is running, then renames any pre-existing random-prefix profile dirs (`xxxxxxxx.Easier`, `*.default-release`, …) to the deterministic names — preserving browsing data — before linking the templates.
 
@@ -141,6 +148,25 @@ Language runtimes and CLI tools are pinned with [mise](https://mise.jdx.dev). Th
 - **Agents** — three custom agents (`explore`, `browser`, `research`), each with a system prompt under `prompts/` and scoped tool permissions.
 - **Web search** — `mcp/searxng_mcp.py` is a zero-dependency MCP stdio server fronting the homelab SearXNG; it backs the `websearch` tool the agents use instead of guessing URLs.
 - **Browser (stealth)** — the `browser` agent's only browser is the `stealth` MCP, a **remote server on the homelab** (headful Camoufox in a container, Ansible-managed there): real-browser fingerprint, humanized cursor/scroll, its own egress IP, so it gets through walls that block datacenter or headless browsers (Reddit / Cloudflare). Nothing runs on this desktop — `opencode.json` just registers the `type: remote` URL. When a page needs more than the agent's click/scroll toolset (image-grid captcha, login, any typed input), the agent calls `request_control`: the live browser is handed to the human over VNC on the same tab/cookies/fingerprint, they solve or type, and `release_control` resumes the agent on whatever page they left open. The takeover convention lives in `prompts/browser.txt`; the VNC/Xvfb plumbing is server-side in the homelab repo.
+
+## Claude Code
+
+[Claude Code](https://claude.com/claude-code) reaches the homelab through the same two servers as OpenCode. `setup-claude-code.sh` sets up both halves and is idempotent; the `claude` binary itself is installed separately.
+
+- **Instructions** — the `claude/` package stows `~/.claude/CLAUDE.md`, the user-level file every Claude Code session reads in every project. It carries the homelab web-tool policy: one search at a time and never by hand with curl, what the challenge markers mean, one plain click on a "Verify" control then human takeover, and how to open the VNC window. It is a condensed version of the OpenCode `prompts/browser.txt` and `prompts/research.txt`; keep the three in step.
+- **MCP servers** — `stealth` (remote, `http://192.168.20.34:7717/mcp`) and `searxng` (the stdio server from the `opencode/` package, with `SEARXNG_MAX_CONCURRENCY=1`) are registered at user scope with `claude mcp add`. They live in `~/.claude.json`, which Claude Code rewrites constantly, so that file is not stowed; the script registers whatever is missing. Override the addresses with `STEALTH_MCP_URL` / `SEARXNG_URL`.
+- **Human takeover** — OpenCode opens the VNC window through its `stealth-takeover` plugin. Claude Code has no such hook: the instructions tell the agent to run `bin/stealth-vnc.sh open` itself after `request_control`, and `close` after `release_control`.
+
+What a new machine needs, and where each piece comes from:
+
+| Piece | Source |
+|---|---|
+| `claude` binary | Omarchy itself: the `omarchy-settings` package declares it in `/etc/mise/conf.d/omarchy-tools.toml` (lazy mise install, self-updating). Nothing to do here. |
+| `searxng_mcp.py` | The `opencode/` package; the master script runs `setup-opencode.sh` before `setup-claude-code.sh`. |
+| `vncviewer` | `install-tigervnc-viewer.sh` (AUR `tigervnc-viewer`), for the takeover window. |
+| WireGuard tooling | `install-vortix.sh` (vortix + `wireguard-tools`). |
+| The Homelab tunnel profile | `setup-homelab-tunnel.sh` pulls it from the homelab Infisical project (secret `HOMELAB_WG_PROFILE`, prod) into `~/.config/vortix/profiles/Homelab.conf` as root 600. It holds a private key, so it is never in this repo. Needs the `~/Homelab` checkout and `infisical login`. One key means one machine connected at a time; a machine that must be up alongside another needs its own peer on the router. Never drive the tunnel with `nmcli`. |
+| SSH cert for the takeover tunnel | The `~/Homelab` checkout: `ansible/bin/issue-cert.sh`, which needs the Infisical login. |
 
 ## Text-to-speech (FastKoko)
 

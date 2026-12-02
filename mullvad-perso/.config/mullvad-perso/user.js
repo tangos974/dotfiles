@@ -25,8 +25,8 @@ user_pref("network.prefetch-next", false);
 user_pref("browser.sessionhistory.max_total_viewers", 0);
 user_pref("browser.sessionstore.max_tabs_undo", 5);
 
-/* Encrypted DNS: this profile had Mullvad's ad-blocking DoH picked by hand
-   (adblock.dns.mullvad.net), which Mullvad is shutting down in favour of Quad9.
-   Pin the browser's own new default so the stale choice in prefs.js is replaced
-   at every start. Quad9 has no ad-blocking resolver; uBlock Origin covers that. */
-user_pref("network.trr.uri", "https://doh-mullvad.quad9.net/dns-query");
+/* Encrypted DNS: the browser's built-in default (doh-mullvad.quad9.net) answers
+   REFUSED to French IPs since 2026-11-24, and DoH mode 3 has no fallback, so
+   nothing resolves. Pin Digitale Gesellschaft (Swiss non-profit, no logging,
+   unfiltered); drop this block to return to the browser default. */
+user_pref("network.trr.uri", "https://dns.digitale-gesellschaft.ch/dns-query");

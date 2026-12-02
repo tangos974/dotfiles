@@ -35,10 +35,10 @@
   "appearance.branding": {"icon":"󰞍","label":"Branding"},
   "update.omarchy": {"icon":"󰞍","label":"System","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
 
-  // Quad9 DNS (what Mullvad recommends since closing its own public DNS).
+  // DigiGes DNS (Digitale Gesellschaft + FDN, non-profit, encrypted).
   // omarchy-dns here is the override in omarchy-bin/; root half is installed
-  // by bin/setup-dns-quad9.sh.
-  "setup.network.dns.quad9": {"icon":"󰒘","label":"Quad9","checked":"[[ \"$(omarchy-dns)\" == \"Quad9\" ]]","action":"omarchy-dns Quad9"},
+  // by bin/setup-dns-providers.sh.
+  "setup.network.dns.digiges": {"icon":"󰒘","label":"DigiGes","checked":"[[ \"$(omarchy-dns)\" == \"DigiGes\" ]]","action":"omarchy-dns DigiGes"},
 
   // Herdr is uninstalled (bin/remove-chat-and-media-apps.sh): hide its
   // Learn > Keybindings row unless the command exists.

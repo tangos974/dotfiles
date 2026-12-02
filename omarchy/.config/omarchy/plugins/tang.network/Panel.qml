@@ -139,7 +139,7 @@ Panel {
   readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
-  readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "Quad9", "Custom"]
+  readonly property var dnsProviders: ["DHCP", "Cloudflare", "Google", "DigiGes", "Custom"]
   property int dnsIndex: 0
   // ["2.4", "5", ...], or empty when there is nothing to choose between.
   // Wi-Fi only: on Ethernet the band of a secondary radio is not what the
@@ -1559,12 +1559,12 @@ Panel {
             onClicked: root.setDns(provider)
           }
 
-          // Quad9 is added by the omarchy-dns override in omarchy-bin/
-          // (root half: bin/setup-dns-quad9.sh).
+          // DigiGes (Digitale Gesellschaft + FDN) is added by the omarchy-dns
+          // override in omarchy-bin/ (root half: bin/setup-dns-providers.sh).
           DnsProviderPill {
-            provider: "Quad9"
+            provider: "DigiGes"
             index: 3
-            tooltipText: "Set DNS to Quad9 (encrypted)"
+            tooltipText: "Set DNS to Digitale Gesellschaft + FDN (encrypted)"
             width: dnsRow.cellWidth
             onClicked: root.setDns(provider)
           }
