@@ -491,9 +491,44 @@ Panel {
     onTriggered: root.refreshVpn()
   }
 
+  // DNS shield: ~/.local/bin/dns-shield-status.py asks the system resolver a
+  // question whose answer names the recursive resolver that did the work, so
+  // this is measured, not read from settings. The shield shows only while
+  // that resolver is a trusted one reached over an encrypted path.
+  property bool dnsProtected: false
+  property string dnsStatus: ""
+
+  function refreshDnsShield() {
+    if (!dnsShieldProc.running) dnsShieldProc.running = true
+  }
+
+  Process {
+    id: dnsShieldProc
+    command: ["bash", "-lc", "dns-shield-status.py"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var data = Util.parseModuleJson(text)
+        root.dnsProtected = String(data["class"] || "") === "ok"
+        root.dnsStatus = String(data.tooltip || "")
+      }
+    }
+  }
+
+  Timer {
+    interval: 60000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: root.refreshDnsShield()
+  }
+
+  // A tunnel going up or down moves DNS to another path.
+  onVpnActiveChanged: root.refreshDnsShield()
+
   Connections {
     target: root
-    function onOpenedChanged() { if (root.opened) { root.refreshVpn(); root.refreshPrinter() } }
+    function onOpenedChanged() { if (root.opened) { root.refreshVpn(); root.refreshDnsShield(); root.refreshPrinter() } }
   }
 
   // Default CUPS printer, shown as a row under VPN: its state and how many jobs
@@ -965,6 +1000,7 @@ Panel {
       if (root.pendingDnsProvider !== "") {
         if (exitCode === 0) root.dnsProvider = root.pendingDnsProvider
         root.pendingDnsProvider = ""
+        root.refreshDnsShield()
       }
       if (root.pendingBand !== "") {
         // A refused or reverted pin leaves bandSelected alone, so the pills
@@ -1048,7 +1084,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.icon
-    tooltipText: root.vpnActive ? root.vpnStatus : ""
+    tooltipText: [root.vpnActive ? root.vpnStatus : "", root.dnsStatus].filter(function(t) { return t !== "" }).join(" · ")
 
     // Small lock badge in the icon's corner while a VPN tunnel is up
     // (the accent colour reads as "urgent" red, which it isn't).
@@ -1067,6 +1103,29 @@ Panel {
         id: vpnBadge
         anchors.centerIn: parent
         text: "\uf023"
+        color: root.bar ? root.bar.foreground : "white"
+        font.family: root.bar ? root.bar.fontFamily : Style.font.family
+        font.pixelSize: 8
+      }
+    }
+
+    // Small shield in the opposite corner while system DNS is measured as
+    // going to a trusted resolver over an encrypted path.
+    Rectangle {
+      visible: root.dnsProtected
+      anchors.left: parent.left
+      anchors.bottom: parent.bottom
+      anchors.leftMargin: 1
+      anchors.bottomMargin: 2
+      width: dnsBadge.implicitWidth + 3
+      height: dnsBadge.implicitHeight + 1
+      radius: 3
+      color: root.bar ? root.bar.background : "transparent"
+
+      Text {
+        id: dnsBadge
+        anchors.centerIn: parent
+        text: "\uf132"
         color: root.bar ? root.bar.foreground : "white"
         font.family: root.bar ? root.bar.fontFamily : Style.font.family
         font.pixelSize: 8
