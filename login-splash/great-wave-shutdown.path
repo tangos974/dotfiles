@@ -1,0 +1,14 @@
+# Installed in /etc/systemd/system by bin/setup-great-wave-login.sh.
+# Omarchy rewrites /var/lib/omarchy/login/shutdown.png (its "O" icon) as root
+# on every theme change (omarchy-theme-set-splash-colors). Plymouth's shutdown
+# screen and the shell's ShutdownCover.qml both draw that file, so put the
+# Great Wave back whenever it changes.
+[Unit]
+Description=Keep the Great Wave on the shutdown screen
+
+[Path]
+PathChanged=/var/lib/omarchy/login/shutdown.png
+Unit=great-wave-shutdown.service
+
+[Install]
+WantedBy=paths.target

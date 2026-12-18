@@ -1,30 +1,15 @@
 #!/bin/bash
 
-# The login screen (SDDM) and the boot/shutdown splash (Plymouth) both draw
-# /usr/share/{sddm,plymouth}/themes/omarchy/logo.png, which belongs to the
-# omarchy-settings package: every Omarchy update puts the Omarchy logo back.
-# This runs at the end of `omarchy update` and re-publishes the Great Wave
-# through Omarchy's own `omarchy plymouth set`, only when it has been replaced
-# (publishing rebuilds the initramfs, which is slow).
-#
-# Also the installer: bin/setup-great-wave-branding.sh runs this file.
+# Runs at the end of `omarchy update`. Omarchy 4.6+ draws its wordmark on the
+# boot splash / disk unlock prompt and on the login screen from a package-owned
+# Logo.qml; bin/setup-great-wave-login.sh overrides both from outside
+# /usr/share/omarchy. Re-running it here puts back anything an update
+# replaced (a new .pacnew, greetd's config rewritten by omarchy-system-login).
+# It asks for sudo only when something is out of place.
 
-# The stowed file is a symlink and omarchy-plymouth-set refuses those.
-art=$(readlink -f "$HOME/.config/omarchy/branding/unlock.png")
-[[ -f $art ]] || exit 0
+dotfiles=$(readlink -f "$HOME/.config/omarchy/hooks/post-update.d/great-wave-unlock")
+dotfiles=${dotfiles%/omarchy/.config/omarchy/hooks/post-update.d/great-wave-unlock}
+setup=$dotfiles/bin/setup-great-wave-login.sh
 
-if cmp -s "$art" /usr/share/plymouth/themes/omarchy/logo.png &&
-  cmp -s "$art" /usr/share/sddm/themes/omarchy/logo.png; then
-  exit 0
-fi
-
-# Background and prompt colours follow the theme active right now.
-colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
-color() {
-  local value
-  value=$(sed -n "s/^$1 *= *\"\(#[0-9a-fA-F]\{6\}\)\".*/\1/p" "$colors" 2>/dev/null | head -1)
-  echo "${value:-$2}"
-}
-
-echo "Restoring the Great Wave on the login and boot screens"
-omarchy-plymouth-set "$(color background '#1f1f28')" "$(color foreground '#dcd7ba')" "$art"
+[[ -x $setup ]] || exit 0
+"$setup"

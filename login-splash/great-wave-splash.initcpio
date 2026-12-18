@@ -1,0 +1,24 @@
+#!/bin/bash
+# mkinitcpio install hook, installed as /etc/initcpio/install/great-wave-splash.
+# Runs right after Omarchy's omarchy-splash hook (zz-great-wave-splash.conf puts
+# it there) and overwrites the boot splash's Logo.qml in the image with the
+# Great Wave one, plus the picture it draws. add_file replaces a file an
+# earlier hook added when the contents differ.
+
+build() {
+  local art=/usr/local/share/great-wave-splash
+
+  if [[ ! -f $art/Logo.qml || ! -f $art/unlock.png ]]; then
+    warning "great-wave-splash: $art is incomplete; the boot splash keeps the Omarchy logo"
+    return 0
+  fi
+  add_file "$art/Logo.qml" /usr/lib/omarchy-splash/ui/Logo.qml
+  add_file "$art/unlock.png"
+}
+
+help() {
+  cat <<HELPEOF
+Replaces the Omarchy logo on the omarchy-splash boot splash with the Great
+Wave (/usr/local/share/great-wave-splash). Goes right after omarchy-splash.
+HELPEOF
+}

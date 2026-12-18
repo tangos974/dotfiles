@@ -1,0 +1,12 @@
+# Installed in /etc/systemd/system by bin/setup-great-wave-login.sh; started
+# by great-wave-shutdown.path. Replaces the file the way Omarchy writes it
+# (a temporary file moved over it), and only when it differs, so its own write
+# does not loop.
+[Unit]
+Description=Put the Great Wave on the shutdown screen
+ConditionPathExists=/usr/local/share/great-wave-splash/unlock.png
+ConditionPathIsDirectory=/var/lib/omarchy/login
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'src=/usr/local/share/great-wave-splash/unlock.png dest=/var/lib/omarchy/login/shutdown.png; cmp -s "$src" "$dest" && exit 0; install -m644 "$src" "$dest.great-wave" && mv -f "$dest.great-wave" "$dest"'

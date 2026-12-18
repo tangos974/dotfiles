@@ -1,0 +1,31 @@
+#!/bin/bash
+# greetd's login screen with the Great Wave, installed as
+# /usr/local/bin/great-wave-greeter and named in /etc/greetd/config.toml in
+# place of Omarchy's default/splash/greeter.
+#
+# Every start, it copies Omarchy's greeter, its Hyprland config and its QML
+# into $XDG_RUNTIME_DIR, swaps in the Great Wave Logo.qml, and points the
+# copies at each other. Omarchy's updates to those files therefore flow
+# through. If any step fails or no longer matches upstream, it runs Omarchy's
+# own greeter: the Omarchy logo, but a login screen that works.
+
+upstream=/usr/share/omarchy/default/splash
+art=/usr/local/share/great-wave-splash
+
+stock() {
+  exec "$upstream/greeter" "$@"
+}
+
+[[ -n ${XDG_RUNTIME_DIR:-} && -f $art/Logo.qml && -f $art/unlock.png ]] || stock "$@"
+
+dir=$XDG_RUNTIME_DIR/great-wave-greeter
+rm -rf "$dir" && mkdir -p "$dir/ui" || stock "$@"
+cp "$upstream"/ui/*.qml "$dir/ui/" && cp "$art/Logo.qml" "$dir/ui/Logo.qml" || stock "$@"
+
+sed "s|$upstream/ui/greeter.qml|$dir/ui/greeter.qml|g" "$upstream/greeter.lua" >"$dir/greeter.lua" || stock "$@"
+grep -qF "$dir/ui/greeter.qml" "$dir/greeter.lua" || stock "$@"
+
+sed "s|--config $upstream/greeter.lua|--config $dir/greeter.lua|" "$upstream/greeter" >"$dir/greeter" || stock "$@"
+grep -qF -- "--config $dir/greeter.lua" "$dir/greeter" || stock "$@"
+
+exec /bin/bash "$dir/greeter" "$@"

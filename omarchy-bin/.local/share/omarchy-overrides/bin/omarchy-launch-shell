@@ -1,0 +1,50 @@
+#!/bin/bash
+
+# Shadows Omarchy's omarchy-launch-shell so the startup cover (the boot splash
+# look held from Hyprland's first frame until the desktop is ready) draws the
+# Great Wave instead of the Omarchy wordmark.
+#
+# The cover loads $OMARCHY_PATH/default/splash/ui/Logo.qml. So this starts
+# Omarchy's own script, copied with one change: the cover alone gets an
+# OMARCHY_PATH that is a tree of symlinks to the real one, except Logo.qml,
+# which is the Great Wave one (login-splash/, installed by
+# bin/setup-great-wave-login.sh). The copy and the tree are remade at every
+# launch, so Omarchy's updates flow through. Anything unexpected runs Omarchy's
+# script unchanged.
+
+upstream=${OMARCHY_PATH:-/usr/share/omarchy}
+script=$upstream/bin/omarchy-launch-shell
+logo=/usr/local/share/great-wave-splash/Logo.qml
+
+stock() {
+  exec "$script" "$@"
+}
+
+[[ -x $script && -f $logo && -d $upstream/default/splash/ui && -n ${XDG_RUNTIME_DIR:-} ]] || stock "$@"
+
+tree=$XDG_RUNTIME_DIR/great-wave-omarchy
+copy=$XDG_RUNTIME_DIR/great-wave-launch-shell
+
+# Mirror $upstream one level at a time down to the splash's ui/, symlinking
+# everything beside the path to Logo.qml.
+mirror() {
+  local src=$1 dest=$2 keep=$3 entry
+  mkdir -p "$dest" || return 1
+  for entry in "$src"/*; do
+    [[ ${entry##*/} == "$keep" ]] && continue
+    ln -s "$entry" "$dest/" || return 1
+  done
+}
+
+rm -rf "$tree" &&
+  mirror "$upstream" "$tree" default &&
+  mirror "$upstream/default" "$tree/default" splash &&
+  mirror "$upstream/default/splash" "$tree/default/splash" ui &&
+  mirror "$upstream/default/splash/ui" "$tree/default/splash/ui" Logo.qml &&
+  ln -s "$logo" "$tree/default/splash/ui/Logo.qml" || stock "$@"
+
+sed "s|^\([[:space:]]*\)systemd-cat -t omarchy-startup-cover -- quickshell|\1OMARCHY_PATH=\"$tree\" systemd-cat -t omarchy-startup-cover -- quickshell|" \
+  "$script" >"$copy" || stock "$@"
+grep -qF "OMARCHY_PATH=\"$tree\" systemd-cat -t omarchy-startup-cover" "$copy" || stock "$@"
+
+exec /bin/bash "$copy" "$@"
