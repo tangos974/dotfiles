@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# Omarchy migrations rewrite the Zoom launcher to open Mullvad Browser through
+# omarchy-launch-webapp, and purge non-root files from Brave's managed policy
+# dir. Put the Brave Zoom and Google Meet launchers and Brave's policy back at
+# the end of every `omarchy update`. sudo only if the policy needs reinstalling.
+
+bin_dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../../../bin
+status=0
+"$bin_dir/setup-conferencing-webapps.sh" || status=1
+"$bin_dir/setup-brave-policies.sh" || status=1
+exit "$status"

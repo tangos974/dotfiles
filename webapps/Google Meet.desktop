@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=Google Meet
+Comment=Google Meet in Brave
+Exec=@HOME@/.local/bin/meet-webapp.sh %u
+Terminal=false
+Type=Application
+Icon=google-meet
+StartupNotify=true

@@ -7,7 +7,7 @@
 # webapps keep going straight to Mullvad and never touch this router.
 #
 # Brave runs as the only webapp/conferencing browser here; see
-# dotfiles/brave-policies for its managed policy.
+# dotfiles/brave-policies for its managed policy (bin/setup-brave-policies.sh).
 
 for arg in "$@"; do
   case "$arg" in

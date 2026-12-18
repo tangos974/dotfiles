@@ -1,7 +1,8 @@
 #!/bin/bash
 # Launch Zoom Web client in Brave as a standalone app window.
 # Accepts an optional zoommtg:// or zoomus:// URL and converts it to the
-# corresponding https://app.zoom.us/wc/join/... URL.
+# corresponding https://app.zoom.us/wc/<id>/join URL (the /wc/join/<id> form
+# that Omarchy's own handler still builds is dead).
 
 set -euo pipefail
 
