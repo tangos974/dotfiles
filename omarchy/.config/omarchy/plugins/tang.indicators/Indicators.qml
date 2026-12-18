@@ -13,9 +13,13 @@ BarWidget {
   property var activeIndicatorIds: []
   property var indicatorActiveStates: ({})
   property bool indicatorAreaHovered: false
-  property bool indicatorItemHovered: false
+  property var hoveredIndicatorItems: []
+  readonly property bool indicatorItemHovered: hoveredIndicatorItems.length > 0
+  // Held a moment after the pointer leaves, so crossing between icons, or a
+  // frame where the widget moves under a still pointer, doesn't flicker them.
+  property bool hoverRevealHeld: false
   readonly property bool alwaysShowIndicators: setting("alwaysShow", false) === true
-  readonly property bool revealInactiveIndicators: alwaysShowIndicators || indicatorAreaHovered || indicatorItemHovered || (bar && bar.centerSectionRevealHeld === true && bar.centerHoverRevealSuppressed !== true)
+  readonly property bool revealInactiveIndicators: alwaysShowIndicators || hoverRevealHeld
 
   signal refreshRequested()
 
@@ -62,14 +66,20 @@ BarWidget {
 
   function setIndicatorAreaHovered(hovered) {
     indicatorAreaHovered = hovered
-    if (hovered) indicatorHideTimer.stop()
-    else indicatorHideTimer.restart()
+    syncHoverReveal()
   }
 
-  function setIndicatorItemHovered(hovered) {
-    if (hovered) {
-      indicatorItemHovered = true
+  function setIndicatorItemHovered(hovered, item) {
+    var items = hoveredIndicatorItems.filter(function(hoveredItem) { return hoveredItem !== item })
+    if (hovered) items.push(item)
+    hoveredIndicatorItems = items
+    syncHoverReveal()
+  }
+
+  function syncHoverReveal() {
+    if (indicatorAreaHovered || indicatorItemHovered) {
       indicatorHideTimer.stop()
+      hoverRevealHeld = true
     } else {
       indicatorHideTimer.restart()
     }
@@ -176,10 +186,7 @@ BarWidget {
   Timer {
     id: indicatorHideTimer
     interval: 120
-    onTriggered: {
-      if (!root.indicatorAreaHovered)
-        root.indicatorItemHovered = false
-    }
+    onTriggered: if (!root.indicatorAreaHovered && !root.indicatorItemHovered) root.hoverRevealHeld = false
   }
 
   Component.onCompleted: root.refreshRequested()
@@ -192,10 +199,33 @@ BarWidget {
     sourceComponent: root.vertical ? verticalIndicatorsTree : horizontalIndicatorsTree
   }
 
+  // Omarchy 4.6 dropped the bar's center-hover reveal, and with nothing active
+  // the widget is 0 px wide, so nothing was left to hover. Port of upstream's
+  // zone: it reaches past the widget where the hidden icons would show (before
+  // the active block in this clone), at half reach once revealed so the
+  // re-centering box can't pull it from under the pointer and loop.
+  Item {
+    objectName: "hiddenBlockZone"
+    z: -1
+
+    readonly property real reach: (orientationLoader.item ? orientationLoader.item.inactiveLength : 0) * (root.revealInactiveIndicators ? 0.5 : 1)
+    readonly property real alongLength: (root.vertical ? root.implicitHeight : root.implicitWidth) + reach
+
+    x: root.vertical ? 0 : -reach
+    y: root.vertical ? -reach : 0
+    width: root.vertical ? root.implicitWidth : alongLength
+    height: root.vertical ? alongLength : root.implicitHeight
+
+    HoverHandler {
+      onHoveredChanged: root.setIndicatorAreaHovered(hovered)
+    }
+  }
+
   Component {
     id: horizontalIndicatorsTree
 
     Item {
+      readonly property real inactiveLength: inactiveHorizontalBlock.implicitWidth
       implicitWidth: activeHorizontalBlock.implicitWidth + inactiveHorizontalArea.implicitWidth
       implicitHeight: Math.max(activeHorizontalBlock.implicitHeight, inactiveHorizontalArea.implicitHeight)
       width: implicitWidth
@@ -206,9 +236,6 @@ BarWidget {
 
         spacing: 0
 
-        HoverHandler {
-          onHoveredChanged: root.setIndicatorAreaHovered(hovered)
-        }
 
         Item {
           id: inactiveHorizontalArea
@@ -229,9 +256,6 @@ BarWidget {
             reportActiveState: !root.vertical
           }
 
-          HoverHandler {
-            onHoveredChanged: root.setIndicatorAreaHovered(hovered)
-          }
         }
 
         ActiveIndicatorBlock {
@@ -249,6 +273,7 @@ BarWidget {
     id: verticalIndicatorsTree
 
     Item {
+      readonly property real inactiveLength: inactiveVerticalBlock.implicitHeight
       implicitWidth: Math.max(activeVerticalBlock.implicitWidth, inactiveVerticalArea.implicitWidth)
       implicitHeight: activeVerticalBlock.implicitHeight + inactiveVerticalArea.implicitHeight
       width: implicitWidth
@@ -259,9 +284,6 @@ BarWidget {
 
         spacing: 0
 
-        HoverHandler {
-          onHoveredChanged: root.setIndicatorAreaHovered(hovered)
-        }
 
         Item {
           id: inactiveVerticalArea
@@ -282,9 +304,6 @@ BarWidget {
             reportActiveState: root.vertical
           }
 
-          HoverHandler {
-            onHoveredChanged: root.setIndicatorAreaHovered(hovered)
-          }
         }
 
         ActiveIndicatorBlock {
@@ -298,9 +317,6 @@ BarWidget {
     }
   }
 
-  HoverHandler {
-    onHoveredChanged: root.setIndicatorAreaHovered(hovered)
-  }
 
   component ActiveIndicatorBlock: Item {
     id: activeIndicatorBlockRoot

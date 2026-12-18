@@ -64,6 +64,9 @@ echo "  -> Terminals (Kitty, Ghostty)"
 "$SCRIPT_DIR/setup-ssh-term.sh"
 command -v omarchy-default-terminal >/dev/null 2>&1 && omarchy-default-terminal ghostty >/dev/null 2>&1 || true
 
+echo "  -> File manager (Nautilus instead of Omarchy's Folio)"
+"$SCRIPT_DIR/install-nautilus.sh"
+
 echo "  -> CLI tools + small apps (tree, gnome-calculator, satty, kubectl/kubectx/k9s, jolt, vortix, vncviewer)"
 "$SCRIPT_DIR/install-tree.sh"
 "$SCRIPT_DIR/install-gnome-calculator.sh"

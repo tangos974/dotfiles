@@ -18,6 +18,16 @@ packages=(
   herdr
   typora
   foot
+  # Omarchy 4.6: local AI models and the apps built on them
+  fantasi
+  flowtunes
+  omarchy-local-ai
+  podman
+  crun
+  # Omarchy 4.6 file manager; Nautilus instead (install-nautilus.sh)
+  folio
+  # Omarchy's basic calculator; GNOME Calculator instead (install-gnome-calculator.sh)
+  omacalc
 )
 
 to_remove=()

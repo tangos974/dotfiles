@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# Shadows Omarchy's omarchy-launch-files (Super+Shift+F), which hard-codes
+# Folio since 4.6: Nautilus is the file manager here (bin/install-nautilus.sh).
+# Falls back to upstream if Nautilus is missing.
+
+command -v nautilus >/dev/null || exec "${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-launch-files" "$@"
+exec setsid uwsm-app -- nautilus --new-window "$@"

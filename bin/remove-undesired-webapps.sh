@@ -17,6 +17,8 @@ web_apps=(
   foot
   typora
   Alacritty
+  # Omarchy 4.6's launcher for its bundled browser games
+  "Game Vibes"
 )
 
 apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"

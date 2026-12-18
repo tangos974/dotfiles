@@ -91,5 +91,9 @@ else:
     print("bar: entries already present")
 PY
 
+# Omarchy 4.6 shows its app dock on every workspace, popping up at the screen
+# edge (migration 1796068911 set it to "hidden"). Not wanted here.
+omarchy dock visibility off >/dev/null
+
 command -v omarchy-restart-shell >/dev/null 2>&1 && omarchy-restart-shell >/dev/null 2>&1 || true
-echo "Done: Omarchy shell plugins validated, clones enabled, bar entries seeded."
+echo "Done: Omarchy shell plugins validated, clones enabled, bar entries seeded, dock off."

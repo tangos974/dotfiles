@@ -1,0 +1,9 @@
+#!/bin/bash
+
+# Shadows Omarchy's omarchy-launch-files-cwd (Super+Alt+Shift+F), which
+# hard-codes Folio since 4.6: opens Nautilus in the active terminal's current
+# directory instead (bin/install-nautilus.sh). Falls back to upstream if
+# Nautilus is missing.
+
+command -v nautilus >/dev/null || exec "${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-launch-files-cwd" "$@"
+exec setsid uwsm-app -- nautilus --new-window "$(omarchy-cmd-terminal-cwd)"
