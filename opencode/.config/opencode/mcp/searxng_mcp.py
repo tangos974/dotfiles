@@ -68,7 +68,11 @@ def do_search(query, count=8):
             blocks.append(f"INFOBOX ({ib.get('infobox', '')}): {ib['content']}".strip())
     results = (data.get("results") or [])[:count]
     for i, r in enumerate(results, 1):
-        blocks.append(f"{i}. {r.get('title')}\n   {r.get('url')}\n   {(r.get('content') or '').strip()}")
+        # Which engines returned this result (SearXNG merges duplicates, so it can be several).
+        engines = ", ".join(r.get("engines") or ([r["engine"]] if r.get("engine") else [])) or "unknown"
+        blocks.append(
+            f"{i}. {r.get('title')}\n   {r.get('url')}\n   engines: {engines}\n   {(r.get('content') or '').strip()}"
+        )
 
     # SearXNG reports engines it skipped this query (rate-limited / CAPTCHA /
     # suspended after a burst). Surface it so the model can tell "the web has

@@ -89,12 +89,17 @@
             "reasoningEffort": "medium"
           }
         },
-        "qwen3.6-35b-heretic": {
-          "name": "Qwen3.6-35B-A3B Heretic (uncensored, local)",
+        "qwen3.8-27b-huihui": {
+          "name": "Qwen3.8-27B Huihui abliterated IQ4_XS+MTP (uncensored, local)",
           "tools": true,
+          "attachment": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
           "limit": {
-            "context": 131072,
-            "output": 32768
+            "context": 122880,
+            "output": 16384
+          },
+          "options": {
+            "reasoningEffort": "medium"
           }
         }
       }
