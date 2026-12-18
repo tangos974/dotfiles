@@ -1,0 +1,59 @@
+#!/bin/bash
+
+# Keep system DNS on DigiGes whatever VPN is up.
+#
+# wg-quick (vortix profiles) and OpenVPN hand their tunnel's DNS server to
+# systemd-resolved with the catch-all routing domain "~.", which takes every
+# lookup away from the global DigiGes/FDN DNS-over-TLS servers in
+# /etc/systemd/resolved.conf. This strips that back off every tunnel link:
+#
+#   - catch-all only (Proton, VPN-Easier...): servers and domains cleared, so
+#     the link has no DNS scope and lookups go to the global servers, still
+#     DNS-over-TLS, now carried inside whatever tunnel holds the default route.
+#   - real routing domains as well (e.g. ~corp.example): servers and those
+#     domains are kept, "~." and default-route are dropped, so only the
+#     tunnel's own names go to its resolver.
+#
+# Installed root-owned at /usr/local/bin/vpn-dns-keep-digiges by
+# bin/setup-dns-providers.sh, run by vpn-dns-keep-digiges.path each time
+# resolved rewrites a link's state in /run/systemd/resolve/netif/ (wg-quick
+# cannot be wrapped: it puts /usr/bin first in its own PATH). Idempotent: the
+# rewrite this causes re-triggers it once, and that run changes nothing.
+
+set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+
+is_tunnel() {
+  local dev=$1
+  [[ -e /sys/class/net/$dev/tun_flags ]] && return 0
+  grep -qs '^DEVTYPE=wireguard$' "/sys/class/net/$dev/uevent"
+}
+
+for path in /sys/class/net/*; do
+  dev=${path##*/}
+  is_tunnel "$dev" || continue
+
+  # "Link 84 (Proton-NL-Free): 10.2.0.1 2a07:b944::2:1" -> the part after ": "
+  servers=$(resolvectl dns "$dev" 2>/dev/null | sed -n 's/^[^:]*): *//p')
+  domains=$(resolvectl domain "$dev" 2>/dev/null | sed -n 's/^[^:]*): *//p')
+  [[ -z $servers && -z $domains ]] && continue
+
+  keep=()
+  catchall=0
+  for d in $domains; do
+    if [[ $d == "~." || $d == "." ]]; then catchall=1; else keep+=("$d"); fi
+  done
+
+  if (( ${#keep[@]} == 0 )); then
+    [[ -z $servers ]] && continue
+    resolvectl dns "$dev" ""
+    resolvectl domain "$dev" ""
+    resolvectl default-route "$dev" false
+    logger -t vpn-dns-keep-digiges "$dev: dropped tunnel DNS ($servers)"
+  elif (( catchall )); then
+    resolvectl domain "$dev" "${keep[@]}"
+    resolvectl default-route "$dev" false
+    logger -t vpn-dns-keep-digiges "$dev: kept $servers for ${keep[*]} only"
+  fi
+done
+exit 0
